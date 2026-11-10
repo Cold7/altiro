@@ -29,4 +29,9 @@ Source: `GSE283381_RAW.tar` in the GEO supplementary files
 HTSeq-count file per sample (reads aligned with STAR to GRCh38, Ensembl
 release 91), merged into one matrix without any transformation. Column names
 are the authors' library names (`OV5WTC1` = sensitive, control, replicate 1;
-`OV5CRBQ3` = resistant, brequinar, replicate 3; ...). Publication: PMID 41091828.
+`OV5CRBQ3` = resistant, brequinar, replicate 3; ...).
+
+Citation: Cardenas H, Wang Y, Zhao G, Hao DX, Isac AM, Hernandez V, Kim U, Qiang W, Zhang HF, Matei D (2026). Metabolic dependency on de novo pyrimidine synthesis is a targetable vulnerability in platinum-resistant ovarian cancer. *Cancer Research* 86(2): 387-401. https://doi.org/10.1158/0008-5472.CAN-25-0043
+
+These data are not covered by the MIT license of altiro; the terms of the
+original submitters apply (see [`DATA_SOURCES.md`](../../DATA_SOURCES.md)).

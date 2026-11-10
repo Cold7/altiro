@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "altiro"
-version = "0.6.4"
+version = "0.6.5"
 description = "ALTIRO (Analysis of Latent Transcriptional Induction and Response Outcomes). Classify expression response models (primed, shared, unique, opposite, no response) of orthologs or genes in 2 x 2 designs."
 readme = "README.md"
 license = { text = "MIT" }
@@ -39,7 +39,7 @@ Documentation = "https://github.com/Cold7/altiro/blob/main/docs/manual.md"
 where = ["src"]
 
 [tool.setuptools.package-data]
-altiro = ["data/*.tsv", "data/*.tsv.gz"]
+altiro = ["data/*.tsv", "data/*.tsv.gz", "data/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

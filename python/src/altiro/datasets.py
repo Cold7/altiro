@@ -14,6 +14,13 @@ brequinar (de novo pyrimidine synthesis), 3 replicates per group. Raw HTSeq
 counts deposited by the authors (one file per sample in ``GSE283381_RAW.tar``),
 merged into one matrix (59,453 genes, Ensembl GRCh38 release 91 gene names x
 12 samples); columns are the authors' library names.
+
+Data sources and terms of use: the example data are redistributed from NCBI GEO
+and are not covered by the MIT license of altiro, which applies to the code only.
+The terms of the original submitters apply. Please cite Bundo et al. (2022),
+Front. Plant Sci. 12: 797141, doi:10.3389/fpls.2021.797141 (rice_salt) and
+Cardenas et al. (2026), Cancer Res. 86: 387-401, doi:10.1158/0008-5472.CAN-25-0043
+(ovarian_brequinar). See ``data/DATA_SOURCES.md`` in the installed package.
 """
 
 from __future__ import annotations

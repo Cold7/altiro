@@ -2,7 +2,7 @@
 
 *Analysis of Latent Transcriptional Induction and Response Outcomes* (package `altiro`, formerly `orthoresponse`)
 
-Version 0.6.4 · Python and R
+Version 0.6.5 · Python and R
 
 `altiro` classifies genes (within one species) or ortholog pairs (between
 two species) into **expression response models** in a 2 x 2 design: two
@@ -811,6 +811,11 @@ alignment is needed. The data are bundled with the package and the scripts are
 in `examples/` (one Python and one R script each). Numbers below come from the
 R/DESeq2 run.
 
+**Data sources and terms of use.** The example data are redistributed from NCBI GEO and are **not** covered by the MIT license of altiro, which applies to the code only. GEO places no restrictions on the use or distribution of its data, but the original submitters may claim rights over them, so their terms apply ([GEO disclaimer](https://www.ncbi.nlm.nih.gov/geo/info/disclaimer.html)). If you use these data, please cite the original studies:
+
+* `rice_salt`: GEO [GSE167342](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE167342), submitted by M. Bundó (CRAG, Barcelona). Bundó M, Martín-Cardoso H, Pesenti M, Gómez-Ariza J, Castillo L, Frouin J, Serrat X, Nogués S, Courtois B, Grenier C, Sacchi GA, San Segundo B (2022). Integrative approach for precise genotyping and transcriptomics of salt tolerant introgression rice lines. *Frontiers in Plant Science* 12: 797141. https://doi.org/10.3389/fpls.2021.797141
+* `ovarian_brequinar`: GEO [GSE283381](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE283381), submitted by D. Matei (Northwestern University, Chicago). Cardenas H, Wang Y, Zhao G, Hao DX, Isac AM, Hernandez V, Kim U, Qiang W, Zhang HF, Matei D (2026). Metabolic dependency on de novo pyrimidine synthesis is a targetable vulnerability in platinum-resistant ovarian cancer. *Cancer Research* 86(2): 387-401. https://doi.org/10.1158/0008-5472.CAN-25-0043
+
 ### 11.1 Plant: rice salt stress (GEO GSE167342)
 
 * **Design.** Leaves of the salt-sensitive *japonica* cultivar **PL12** (A) and
@@ -820,7 +825,7 @@ R/DESeq2 run.
   (gene-level raw counts, 36,844 genes x 12 samples). Columns S40-S72 are the
   authors' library names; each GEO sample (GSM) lists its library name in the
   *Description* field. Bundled with the package: `load_example("rice_salt")`.
-  Publication: PMID 35126422.
+  Publication: Bundó et al. 2022, *Front. Plant Sci.* 12: 797141 (PMID 35126422).
 
   | library | GSM | line | treatment | | library | GSM | line | treatment |
   |---|---|---|---|---|---|---|---|---|
@@ -878,6 +883,7 @@ Lessons from this data set:
   file per sample; STAR alignment to GRCh38, Ensembl release 91, gene names as
   identifiers), merged into one matrix of 59,453 genes x 12 samples without any
   transformation. Bundled with the package: `load_example("ovarian_brequinar")`.
+  Publication: Cardenas et al. 2026, *Cancer Res.* 86: 387-401 (PMID 41091828).
 
   | library | GSM | line | treatment | | library | GSM | line | treatment |
   |---|---|---|---|---|---|---|---|---|

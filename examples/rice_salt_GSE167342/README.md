@@ -25,3 +25,8 @@ Source: `GSE167342_Raw_counts.xlsx` in the GEO supplementary files
 (https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE167342). Columns S40-S72
 are the authors' library names; each GEO sample (GSM) lists its library name
 in the *Description* field.
+
+Citation: Bundó M, Martín-Cardoso H, Pesenti M, Gómez-Ariza J, Castillo L, Frouin J, Serrat X, Nogués S, Courtois B, Grenier C, Sacchi GA, San Segundo B (2022). Integrative approach for precise genotyping and transcriptomics of salt tolerant introgression rice lines. *Frontiers in Plant Science* 12: 797141. https://doi.org/10.3389/fpls.2021.797141
+
+These data are not covered by the MIT license of altiro; the terms of the
+original submitters apply (see [`DATA_SOURCES.md`](../../DATA_SOURCES.md)).

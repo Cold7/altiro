@@ -1,3 +1,11 @@
+# altiro 0.6.5
+
+* Documented the source and terms of use of the bundled example data
+  (`DATA_SOURCES.md`, installed with both packages, plus the README, the
+  manual and `?list_examples`). The data come from NCBI GEO (GSE167342 and
+  GSE283381), are not covered by the MIT license of the code, and should be
+  cited through the original studies. No code changes.
+
 # altiro 0.6.4
 
 * The default preset `paper` is renamed `lenient`, a name that describes what it does (equal

@@ -50,6 +50,17 @@ brequinar, 3 replicates per group. Raw HTSeq counts deposited by the
 authors (one file per sample in \code{GSE283381_RAW.tar}), merged into one
 matrix (59,453 genes x 12 samples); columns are the authors' library names.
 }
+\section{Data sources and terms of use}{
+
+The example data are redistributed from NCBI GEO and are not covered by the
+MIT license of altiro, which applies to the code only. The terms of the
+original submitters apply. Please cite Bundo et al. (2022), Frontiers in
+Plant Science 12: 797141, \doi{10.3389/fpls.2021.797141} (\code{rice_salt}), and
+Cardenas et al. (2026), Cancer Research 86: 387-401,
+\doi{10.1158/0008-5472.CAN-25-0043} (\code{ovarian_brequinar}). See also
+\code{system.file("extdata", "DATA_SOURCES.md", package = "altiro")}.
+}
+
 \examples{
 list_examples()
 ex <- load_example("rice_salt")

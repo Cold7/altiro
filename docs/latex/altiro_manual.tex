@@ -161,7 +161,7 @@
     {Analysis of Latent Transcriptional Induction and Response Outcomes\\[2pt]\normalsize expression response models of genes and orthologs in two-by-two designs};
   \node[anchor=north west, text=white!80, font=\sffamily\normalsize]
     at ([xshift=2.45cm, yshift=-7.05cm]current page.north west)
-    {User manual \quad\textbullet\quad Version 0.6.4 \quad\textbullet\quad Python and R};
+    {User manual \quad\textbullet\quad Version 0.6.5 \quad\textbullet\quad Python and R};
   % pattern glyphs
   \node[anchor=north west] at ([xshift=2.3cm, yshift=-8.6cm]current page.north west) {%
     \begin{tabular}{@{}c@{\hspace{5mm}}c@{\hspace{5mm}}c@{\hspace{5mm}}c@{\hspace{5mm}}c@{}}
@@ -429,7 +429,7 @@ pip install "altiro[all] @ \
 
 # a specific version
 pip install "altiro[all] @ \
-  git+https://github.com/Cold7/altiro.git@v0.6.4#subdirectory=python"
+  git+https://github.com/Cold7/altiro.git@v0.6.5#subdirectory=python"
 
 altiro --version
 \end{shcode}
@@ -1122,6 +1122,12 @@ ovarian\_brequinar & OVCAR5 cisplatin-sensitive vs cisplatin-resistant & vehicle
 \end{tabularx}
 \end{center}
 
+\paragraph{Data sources and terms of use.} The example data are redistributed from NCBI GEO and are \textbf{not} covered by the MIT license of altiro, which applies to the code only. GEO places no restrictions on the use or distribution of its data, but the original submitters may claim rights over them, so their terms apply (\href{https://www.ncbi.nlm.nih.gov/geo/info/disclaimer.html}{GEO disclaimer}). If you use these data, please cite the original studies:
+\begin{itemize}
+  \item \code{rice\_salt}, GEO \href{https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE167342}{GSE167342}. Bund\'o M, Mart\'in-Cardoso H, Pesenti M, \emph{et al.} (2022). Integrative approach for precise genotyping and transcriptomics of salt tolerant introgression rice lines. \emph{Frontiers in Plant Science} 12: 797141. \href{https://doi.org/10.3389/fpls.2021.797141}{doi:10.3389/fpls.2021.797141}
+  \item \code{ovarian\_brequinar}, GEO \href{https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE283381}{GSE283381}. Cardenas H, Wang Y, Zhao G, \emph{et al.} (2026). Metabolic dependency on de novo pyrimidine synthesis is a targetable vulnerability in platinum-resistant ovarian cancer. \emph{Cancer Research} 86: 387--401. \href{https://doi.org/10.1158/0008-5472.CAN-25-0043}{doi:10.1158/0008-5472.CAN-25-0043}
+\end{itemize}
+
 \subsection{Plant: rice under salt stress (GEO GSE167342)}
 
 Leaves of the salt-sensitive \emph{japonica} cultivar \textcolor{grpA}{\textbf{PL12}} (A) and the
@@ -1409,9 +1415,9 @@ If you use \pkg{}, please cite the software using the metadata in \code{CITATION
         differential expression analysis. \emph{Bioinformatics} 39: btad547.
 \end{itemize}
 
-\textbf{Data sources of the examples:} GEO GSE167342 (rice) and GEO GSE283381 (ovarian cancer cells).
+\textbf{Data sources of the examples:} GEO GSE167342 (rice, Bund\'o \emph{et al.} 2022) and GEO GSE283381 (ovarian cancer cells, Cardenas \emph{et al.} 2026). These data keep the terms of their original submitters and are not covered by the MIT license.
 
-\textbf{License:} MIT. \quad \textbf{Source code:}
+\textbf{License:} MIT (code). \quad \textbf{Source code:}
 \href{https://github.com/Cold7/altiro}{github.com/Cold7/altiro}
 
 \end{document}

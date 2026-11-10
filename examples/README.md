@@ -19,5 +19,9 @@ cd rice_salt_GSE167342 && python run_python.py
 setwd("rice_salt_GSE167342"); source("run_r.R")
 ```
 
+The data come from NCBI GEO and are not covered by the MIT license of
+altiro. Please cite the original studies, listed in
+[`DATA_SOURCES.md`](../DATA_SOURCES.md).
+
 See section 10 of the [manual](../docs/manual.md) for the results and their
 interpretation.
