@@ -971,32 +971,37 @@ python run_python.py     # or: Rscript run_r.R   (uses the bundled data, no down
 
 Results (25,045 genes after filtering):
 
-| model | lenient | strict |
-|---|---|---|
-| primed 1 / 2 / 3 / 4 | 281 / 407 / 1,744 / 1,793 | 35 / 72 / 297 / 189 |
-| shared 1 / 2 | 563 / 335 | 563 / 335 |
-| unique 1 / 2 / 3 / 4 | 617 / 628 / 152 / 185 | 2,024 / 2,180 / 389 / 514 |
-| opposite 1 / 2 | 88 / 41 | 88 / 41 |
-| no response 1 / 2 / 3 | 174 / 196 / 17,841 | 174 / 196 / 13,587 |
-| unclassified | 0 | 4,361 |
+| model | evidence (default) | lenient | strict |
+|---|---|---|---|
+| primed 1 / 2 / 3 / 4 | 22 / 7 / 40 / 68 | 281 / 407 / 1,744 / 1,793 | 35 / 72 / 297 / 189 |
+| shared 1 / 2 | 443 / 225 | 563 / 335 | 563 / 335 |
+| unique 1 / 2 / 3 / 4 | 91 / 78 / 33 / 43 | 617 / 628 / 152 / 185 | 2,024 / 2,180 / 389 / 514 |
+| opposite 1 / 2 | 39 / 21 | 88 / 41 | 88 / 41 |
+| no response 1 / 2 / 3 | 221 / 220 / 20,179 | 174 / 196 / 17,841 | 174 / 196 / 13,587 |
+| unresolved 1 / 2 / 3 / 4 | 312 / 431 / 1,289 / 1,279 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
+| unclassified | 4 | 0 | 4,361 |
 
 ![Rice model patterns](figures/rice_GSE167342_model_patterns.png)
 
 Lessons from this data set:
 
-* PL12 (sensitive) changes many more genes than IL22 (4,782 vs 1,025
-  single-line responses), consistent with IL22 experiencing less stress.
-* IL22 and PL12 are nearly isogenic, so basal differences are rare (only 370
-  non-responsive genes differ between the lines).
-  Under the lenient rules, 62 % of responsive genes are called primed,
-  mostly because a gene that responds in one line is "not significantly
-  different" from the unchanged basal level of the other. Requiring a basal
-  difference (`strict`) keeps 593 of 4,225.
-* The asymmetry under the lenient preset (74.0 % of PL12-only responses end at IL22's level vs
-  67.1 % in the other direction, p = 1.2e-5) disappears under `strict`
-  (10.4 % vs 10.6 %, p = 0.82).
-* With an equivalence margin of 0.5 log2 units and 3 replicates, only one gene
-  can be shown to be primed; the rest become `unresolved`.
+* PL12 (sensitive) changes many more genes than IL22 (5,809 vs 2,052 at
+  adjusted p < 0.05), consistent with IL22 experiencing less stress.
+* IL22 and PL12 are nearly isogenic, so basal differences are rare. Under the
+  lenient rules 62 % of responsive genes are called primed, mostly because a
+  gene that responds in one line is "not significantly different" from the
+  unchanged basal level of the other. The `evidence` preset keeps 137 primed
+  genes and leaves 3,311 single-line responses `unresolved`, most of them
+  (2,476) because the interaction is not significant: the data do not show
+  that the two lines respond differently.
+* Of the 4,225 lenient primed genes, the strict preset keeps 593. The 4,361
+  genes that it leaves unclassified are low-count genes (median mean count
+  2.6) and hold only 64 lenient primed genes, so the drop is not caused by them.
+* Photosynthesis genes are enriched among lenient primed case 4 genes, but not
+  in any case under the `evidence` preset; most of them are unresolved.
+* The primed fractions of single-line responses differ between the lines
+  under every preset, in size and even in direction; treat them as
+  descriptive.
 
 ### 11.2 Human: cisplatin-resistant ovarian cancer cells under brequinar (GEO GSE283381)
 
@@ -1029,25 +1034,26 @@ python run_python.py     # or: Rscript run_r.R   (uses the bundled data, no down
 
 Results (24,546 genes after filtering):
 
-| model | lenient | strict |
-|---|---|---|
-| primed 1 / 2 / 3 / 4 | 476 / 487 / 617 / 435 | 162 / 179 / 159 / 146 |
-| shared 1 / 2 | 4,096 / 3,585 | 4,096 / 3,585 |
-| unique 1 / 2 / 3 / 4 | 1,036 / 868 / 1,281 / 781 | 1,409 / 1,123 / 1,568 / 1,072 |
-| opposite 1 / 2 | 37 / 46 | 37 / 46 |
-| no response 1 / 2 / 3 | 586 / 768 / 9,447 | 586 / 768 / 6,755 |
-| unclassified | 0 | 2,855 |
+| model | evidence (default) | lenient | strict |
+|---|---|---|---|
+| primed 1 / 2 / 3 / 4 | 49 / 70 / 54 / 41 | 476 / 487 / 617 / 435 | 162 / 179 / 159 / 146 |
+| shared 1 / 2 | 3,266 / 3,068 | 4,096 / 3,585 | 4,096 / 3,585 |
+| unique 1 / 2 / 3 / 4 | 76 / 178 / 114 / 90 | 1,036 / 868 / 1,281 / 781 | 1,409 / 1,123 / 1,568 / 1,072 |
+| opposite 1 / 2 | 25 / 21 | 37 / 46 | 37 / 46 |
+| no response 1 / 2 / 3 | 780 / 982 / 11,709 | 586 / 768 / 9,447 | 586 / 768 / 6,755 |
+| unresolved 1 / 2 / 3 / 4 | 1,178 / 855 / 1,204 / 783 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
+| unclassified | 3 | 0 | 2,855 |
 
 * Brequinar changes the expression of many genes in both lines: most
-  responsive genes are shared (7,681 of 13,745).
-* Unlike the near-isogenic rice lines, the two cell lines differ at basal level
-  for many genes, so the strict preset keeps about a third of the primed
-  calls (646 of 2,015) rather than one in seven.
-* Neither line is globally more primed: under the lenient rules 35.6 % of
-  CisS-only and 31.8 % of CisR-only responses end at the other line's level
-  (p = 0.002); under `strict` the fractions are 10.8 % and 11.4 % (p = 0.43).
+  responsive genes are shared under every preset (6,334 of 11,072 under
+  `evidence`).
+* Under `evidence`, 214 genes are primed and 4,020 single-line responses are
+  unresolved, nearly all (3,936) because the interaction is not significant.
+* The oxidative phosphorylation genes that the lenient rules call induced only
+  in CisR (unique case 3) are mostly unresolved under `evidence`: CisR induces
+  them more than CisS, but the difference is not significant.
 * Primed 3 genes (induced by brequinar in CisS and constitutively high in
-  CisR) are written to `results_python/top_primed_3_strict.tsv`.
+  CisR) are written to `results_python/top_primed_3.tsv`.
 
 ### 11.3 Finding other data sets
 
@@ -1110,9 +1116,9 @@ To refit from counts with the published settings use
 * **Differential expression engine**: DESeq2 (R) and PyDESeq2 (Python) are
   separate implementations. Fold changes agree almost perfectly
   (correlation > 0.9999 on the examples), but adjusted p-values near the
-  threshold can differ, so a few borderline genes change label: 99.5 % of
-  labels agreed on the rice example and 96.3 % on the ovarian one (both with
-  3 replicates). For exact cross-language agreement, compute the contrasts
+  threshold can differ, so a few borderline genes change label. With the
+  `evidence` preset, 99.6 % of labels agreed on the rice example and 98.1 %
+  on the ovarian one (99.5 % and 96.3 % with `lenient`; 3 replicates). For exact cross-language agreement, compute the contrasts
   once (e.g. in R), write them with `write_contrasts()`, and classify them in
   either language.
 

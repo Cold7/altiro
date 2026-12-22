@@ -161,7 +161,7 @@
     {Analysis of Latent Transcriptional Induction and Response Outcomes\\[2pt]\normalsize expression response models of genes and orthologs in two-by-two designs};
   \node[anchor=north west, text=white!80, font=\sffamily\normalsize]
     at ([xshift=2.45cm, yshift=-7.05cm]current page.north west)
-    {User manual \quad\textbullet\quad Version 0.6.5 \quad\textbullet\quad Python and R};
+    {User manual \quad\textbullet\quad Version 0.7.0 \quad\textbullet\quad Python and R};
   % pattern glyphs
   \node[anchor=north west] at ([xshift=2.3cm, yshift=-8.6cm]current page.north west) {%
     \begin{tabular}{@{}c@{\hspace{5mm}}c@{\hspace{5mm}}c@{\hspace{5mm}}c@{\hspace{5mm}}c@{}}
@@ -189,7 +189,7 @@
   \node[anchor=south west, text=muted, font=\sffamily\small, text width=16.5cm]
     at ([xshift=2.45cm, yshift=2.2cm]current page.south west)
     {J. Sebastián Contreras-Riquelme\\
-     \href{https://github.com/Cold7/altiro}{github.com/Cold7/altiro} \quad\textbullet\quad MIT license \quad\textbullet\quad November 2026};
+     \href{https://github.com/Cold7/altiro}{github.com/Cold7/altiro} \quad\textbullet\quad MIT license \quad\textbullet\quad December 2026};
 \end{tikzpicture}
 \restoregeometry
 \end{titlepage}
@@ -218,9 +218,11 @@ response models} describes the data best:
 \textcolor{navy}{primed} & one group responds, and under stress it reaches the level that the
 other group already has \emph{without} stress. The other group is \emph{primed}.\\
 \textcolor{navy}{shared} & both groups respond in the same direction.\\
-\textcolor{navy}{unique} & only one group responds.\\
+\textcolor{navy}{unique} & only one group responds, and under stress it moves beyond the other group's control level.\\
 \textcolor{navy}{opposite} & both groups respond, in opposite directions.\\
 \textcolor{navy}{no response} & neither group responds (the basal levels may still differ).\\
+\midrule
+\textcolor{muted}{unresolved} & one group responds, but the data do not decide between primed and unique.\\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -230,7 +232,9 @@ stress-sensitive plants and their stress-tolerant relatives, where the tolerant 
 constitutively express genes that the sensitive species only induce under stress. With its default
 settings \pkg{} reproduces exactly the classification rules used by Contreras-Riquelme \emph{et al.}
 (2025, \emph{PLoS One} 20(5): e0324724) to compare cultivated tomato and the desert-adapted
-\emph{Solanum pennellii} under drought, and adds stricter, optional rules.
+\emph{Solanum pennellii} under drought. Since version 0.7.0 the default rules (preset
+\code{evidence}) ask for positive statistical evidence for every part of a call; the published
+rules remain available as the \code{lenient} preset.
 
 \pkg{} calls these genes \emph{primed}, a neutral term that applies to any treatment (a drug,
 an infection, a nutrient, a temperature) and to any kind of group, not only to stress in plants.
@@ -238,14 +242,16 @@ The original name is available with \code{label\_style="stress\_ready"}.
 
 \subsection{Key features}
 \begin{itemize}
-  \item \textbf{One call from counts to answers}: a single DESeq2 (R) or PyDESeq2 (Python) fit, five
-        contrasts, classification, summaries and figures.
-  \item \textbf{Two presets}: \code{lenient} (the published rules, default) and \code{strict} (handles missing
-        statistics and requires a basal difference for primed calls), plus an optional formal
-        equivalence test.
+  \item \textbf{One call from counts to answers}: a single DESeq2 (R) or PyDESeq2 (Python) fit, six
+        contrasts (including the group-by-treatment interaction), classification, summaries and figures.
+  \item \textbf{Three presets}: \code{evidence} (default; interaction test, basal difference and
+        equivalence test, with stage-wise control of the false discovery rate), \code{lenient} (the
+        published rules) and \code{strict} (the published rules with a basal requirement and explicit
+        handling of missing statistics).
   \item \textbf{Identical in Python and R}: same function names, options and outputs; both
         implementations give the same label for every feature given the same contrasts.
-  \item \textbf{Cross-species support}: reciprocal best BLAST hits and ortholog-level count matrices.
+  \item \textbf{Cross-species support}: reciprocal best BLAST hits, ortholog-level count matrices and
+        gene-length offsets in the model (R).
   \item \textbf{Real example data included}: rice under salt stress and human ovarian cancer cells
         under a metabolic drug, ready to run.
   \item \textbf{Publication-ready figures} saved automatically (PNG and PDF), with configurable labels.
@@ -349,8 +355,8 @@ tolerant group, cases 3 and 4 are the ones that support pre-adaptation of \B.
 \begin{tikzpicture}[node distance=0.55cm]
   \node[flow] (in) {\textbf{Raw counts}\\+ sample table};
   \node[flow, right=of in] (fit) {\textbf{One model}\\DESeq2 / PyDESeq2\\\code{\textasciitilde{} cell}};
-  \node[flow, right=of fit] (ct) {\textbf{Five contrasts}\\log2FC, padj};
-  \node[flow, right=of ct] (tree) {\textbf{Classification rules}\\\code{lenient} / \code{strict}};
+  \node[flow, right=of fit] (ct) {\textbf{Six contrasts}\\log2FC, p, padj};
+  \node[flow, right=of ct] (tree) {\textbf{Classification rules}\\\code{evidence} (default)};
   \node[flow, right=of tree, fill=navy, text=white] (out) {\textbf{Results}\\tables + figures};
   \foreach \a/\b in {in/fit, fit/ct, ct/tree, tree/out} \draw[flowarrow] (\a) -- (\b);
   \node[flow, above=0.8cm of in, fill=white, dashed] (orth) {\textbf{Two species?}\\RBH orthologs,\\merged counts};
@@ -369,14 +375,51 @@ tolerant group, cases 3 and 4 are the ones that support pre-adaptation of \B.
         are removed.
   \item \textbf{Model.} One negative-binomial model is fitted to all samples with the design
         \code{\textasciitilde{} cell}; size factors and dispersions are estimated across both groups.
-  \item \textbf{Contrasts.} The five contrasts of Figure~\ref{fig:design} are extracted with
-        Benjamini--Hochberg adjustment, Cook's outlier filtering and independent filtering.
-  \item \textbf{Classification} with the classification rules below.
+  \item \textbf{Contrasts.} The five contrasts of Figure~\ref{fig:design} and the interaction,
+        \((B_\text{stress}-B_\text{control})-(A_\text{stress}-A_\text{control})\), a Wald test in the same fit, are
+        extracted with Benjamini--Hochberg adjustment, Cook's outlier filtering and independent
+        filtering. The default rules read the raw p-values and adjust them themselves.
+  \item \textbf{Classification} with the classification rules below (\code{evidence} by default).
   \item \textbf{Summaries and figures}: counts per model with explicit denominators, the
         primed-asymmetry test, and the figures of Section~\ref{sec:outputs}.
 \end{enumerate}
 
-\subsection{The classification rules}
+\subsection{The default rules (\code{evidence} preset)}
+\label{sec:evidence}
+
+The published rules read ``not significantly different'' as ``same level'' and ``significant in A but
+not in B'' as ``a response of A only''. Both are absences of evidence. The default rules ask instead
+for positive evidence for every part of a call:
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{>{\sffamily\bfseries}l Y}
+\toprule
+call & evidence required\\
+\midrule
+response of X & X's response contrast, with a non-zero sign\\
+shared / opposite & both responses (flag \code{response\_magnitude\_differs} if the interaction is also significant)\\
+X responds alone & X's response, no significant response in the other group, and a significant interaction with the sign implied by X's response\\
+primed & in addition, a significant basal difference in the implied direction and \emph{equivalence} of X under stress with the other group's control (TOST, margin \code{equivalence\_margin}, default 1 log2 unit, i.e.\ twofold)\\
+unique & in addition, X under stress differs significantly from the other group's control\\
+unresolved & X responds alone, but neither call has its evidence; the flag names what is missing\\
+no response & no response in either group, split by the basal contrast\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Error control.} A call combines several tests, so the error is controlled for the call
+as a whole with a stage-wise procedure, as in stageR (Van den Berge \emph{et al.} 2017).
+\emph{Screening}: each feature gets the Simes p-value of its two responses,
+\(\min\{2\min(p_A,p_B),\max(p_A,p_B)\}\), adjusted with Benjamini--Hochberg; \(R\) of \(G\) features pass.
+\emph{Confirmation}: the eight tests a call may need (two responses, interaction, basal, two
+equivalence tests, two crossed differences) are adjusted with Holm's method within the feature and
+compared with \(\alpha R/G\). This controls the false discovery rate at the level of features. The
+alternative \code{multiplicity="joint\_bh"} makes each call one intersection--union test (largest
+component p-value) adjusted with Benjamini--Hochberg across features, which is more conservative.
+Raw p-values are used throughout, so independent filtering does not leave features unclassified.
+
+\subsection{The published rules (\code{lenient} and \code{strict} presets)}
 
 A contrast is \emph{significant} when its adjusted p-value is below \code{alpha} (default 0.05) and,
 optionally, \(|\log_2\mathrm{FC}|\) is at least \code{min\_abs\_lfc}. Its \emph{direction} is the sign of
@@ -406,16 +449,16 @@ the log2 fold change.
         [{shared\_1/2}, fill=white, edge label={node[midway, left, font=\sffamily\scriptsize\bfseries, fill=white, inner sep=1pt, text=okgreen]{yes}}]
         [{opposite\_1/2}, fill=white, edge label={node[midway, right, font=\sffamily\scriptsize\bfseries, fill=white, inner sep=1pt, text=warnred]{no}}]]]]
 \end{forest}}
-\caption{The classification rules drawn as a flowchart. ``Same level'' (=) means \emph{not significantly different} under the
-\code{lenient} preset; Section~\ref{sec:options} describes stricter alternatives.}
+\caption{The published classification rules drawn as a flowchart. ``Same level'' (=) means \emph{not significantly different} under the
+\code{lenient} preset; the default \code{evidence} rules (Section~\ref{sec:evidence}) replace each ``no'' and ``='' by a positive test.}
 \label{fig:tree}
 \end{figure}
 
 \begin{caution}[Absence of evidence is not evidence of equality]
 Under the \code{lenient} preset a gene is primed when the responding group's stressed level is
 \emph{not significantly different} from the other group's control level. With few replicates this
-inflates the primed class. The \code{strict} preset and the equivalence test exist for this
-reason; see Sections~\ref{sec:options} and \ref{sec:interpret}.
+inflates the primed class. This is why the default rules (Section~\ref{sec:evidence}) require an
+equivalence test, a basal difference and an interaction test; see also Section~\ref{sec:interpret}.
 \end{caution}
 
 % ================================================================== 4
@@ -596,9 +639,11 @@ Use at least 3 replicates per cell; with 2, treat gene-level calls as explorator
 \subsection{Precomputed contrasts (edgeR, limma or your own DESeq2 run)}
 \label{sec:precomputed}
 
-The classifier only needs, for every gene, a log2 fold change and an adjusted p-value in each of the five
-contrasts, so the differential-expression step can be done with any tool. Give
-\code{classify\_responses()} the five tables with these names (numerator versus denominator):
+The classifier only reads the contrast tables, so the differential-expression step can be done with
+any tool. The default \code{evidence} preset needs six tables, each with a log2 fold change, the raw
+p-value and the adjusted p-value, and standard errors in the two crossed contrasts; the published
+presets need only the first five, with log2 fold changes and adjusted p-values. The names are
+(numerator versus denominator):
 
 \begin{center}
 \small
@@ -611,30 +656,32 @@ b\_response & B stress vs B control\\
 basal & B control vs A control\\
 b\_stress\_vs\_a\_control & B stress vs A control\\
 a\_stress\_vs\_b\_control & A stress vs B control\\
+interaction & (B stress \(-\) B control) \(-\) (A stress \(-\) A control)\\
 \bottomrule
 \end{tabular}
 \end{center}
 
 Three rules keep the result correct. A positive log2 fold change must mean \emph{higher in the numerator}.
-Use adjusted p-values (FDR), not nominal ones. Keep \emph{all} tested genes in every table (no
-\code{top} lists), ideally from one fitted model so the five tables contain the same genes. The column
+Give both raw and adjusted p-values. Keep \emph{all} tested genes in every table (no
+\code{top} lists), ideally from one fitted model so the tables contain the same genes. The column
 names used by the common tools are:
 
 \begin{center}
 \small
-\begin{tabular}{l l l l}
+\begin{tabular}{l l l l l}
 \toprule
-\textsf{\textbf{tool}} & \textsf{\textbf{log2 fold change}} & \textsf{\textbf{adjusted p}} & \textsf{\textbf{standard error}}\\
+\textsf{\textbf{tool}} & \textsf{\textbf{log2 fold change}} & \textsf{\textbf{raw p}} & \textsf{\textbf{adjusted p}} & \textsf{\textbf{standard error}}\\
 \midrule
-DESeq2 / PyDESeq2 & \code{log2FoldChange} & \code{padj} & \code{lfcSE}\\
-edgeR (\code{topTags}) & \code{logFC} & \code{FDR} & not reported\\
-limma (\code{topTable}) & \code{logFC} & \code{adj.P.Val} & \code{stdev.unscaled * sqrt(s2.post)}\\
+DESeq2 / PyDESeq2 & \code{log2FoldChange} & \code{pvalue} & \code{padj} & \code{lfcSE}\\
+edgeR (\code{topTags}) & \code{logFC} & \code{PValue} & \code{FDR} & not reported\\
+limma (\code{topTable}) & \code{logFC} & \code{P.Value} & \code{adj.P.Val} & \code{stdev.unscaled * sqrt(s2.post)}\\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The standard error is only used by the equivalence option (\code{equivalence\_margin}); without it every
-other option works.
+The standard error is used by the equivalence test, which the default preset includes. edgeR does not
+report it, so classify edgeR tables with \code{preset="lenient"} (or compute standard errors
+elsewhere).
 
 \paragraph{R, edgeR.} One quasi-likelihood fit with a four-level factor, then the five contrasts:
 
@@ -654,13 +701,15 @@ con <- makeContrasts(
   basal                 = IL22_Control - PL12_Control,
   b_stress_vs_a_control = IL22_Salt    - PL12_Control,
   a_stress_vs_b_control = PL12_Salt    - IL22_Control,
+  interaction           = (IL22_Salt - IL22_Control) - (PL12_Salt - PL12_Control),
   levels = design)
 tabs <- lapply(colnames(con), function(k) {
   tt <- topTags(glmQLFTest(fit, contrast = con[, k]), n = Inf, sort.by = "none")$table
-  data.frame(log2FoldChange = tt$logFC, padj = tt$FDR, row.names = rownames(tt))
+  data.frame(log2FoldChange = tt$logFC, pvalue = tt$PValue, padj = tt$FDR,
+             row.names = rownames(tt))
 })
 names(tabs) <- colnames(con)
-cls <- classify_responses(tabs, group_names = c("PL12", "IL22"))
+cls <- classify_responses(tabs, preset = "lenient", group_names = c("PL12", "IL22"))
 \end{rcode}
 
 \paragraph{R, limma-voom.} Same design and contrasts; limma also gives the standard error:
@@ -671,8 +720,8 @@ lfit <- eBayes(contrasts.fit(lmFit(v, design), con))
 tabs <- lapply(colnames(con), function(k) {
   tt <- topTable(lfit, coef = k, number = Inf, sort.by = "none")
   se <- (lfit$stdev.unscaled[, k] * sqrt(lfit$s2.post))[rownames(tt)]
-  data.frame(log2FoldChange = tt$logFC, padj = tt$adj.P.Val, lfcSE = se,
-             row.names = rownames(tt))
+  data.frame(log2FoldChange = tt$logFC, pvalue = tt$P.Value, padj = tt$adj.P.Val,
+             lfcSE = se, row.names = rownames(tt))
 })
 names(tabs) <- colnames(con)
 cls <- classify_responses(tabs, group_names = c("PL12", "IL22"))
@@ -688,11 +737,13 @@ tabs = alt.read_contrasts({
     "basal":                 "B_control_vs_A_control.csv",
     "b_stress_vs_a_control": "B_stress_vs_A_control.csv",
     "a_stress_vs_b_control": "A_stress_vs_B_control.csv",
-}, lfc_col="logFC", padj_col="FDR")            # edgeR; limma: padj_col="adj.P.Val"
-cls = alt.classify_responses(tabs, group_names=("PL12", "IL22"))
+    "interaction":           "interaction.csv",
+}, lfc_col="logFC", padj_col="FDR", pvalue_col="PValue")   # limma: "adj.P.Val", "P.Value"
+cls = alt.classify_responses(tabs, preset="lenient", group_names=("PL12", "IL22"))
 \end{pycode}
 
-In R the same files are read with \code{read\_contrasts(paths, lfc\_col = "logFC", padj\_col = "FDR")}.
+In R the same files are read with \code{read\_contrasts(paths, lfc\_col = "logFC", padj\_col = "FDR",
+pvalue\_col = "PValue")}.
 
 \paragraph{Command line.} The same files can be classified from the terminal:
 
@@ -703,11 +754,13 @@ altiro classify \
   --basal                 B_control_vs_A_control.csv \
   --b-stress-vs-a-control B_stress_vs_A_control.csv \
   --a-stress-vs-b-control A_stress_vs_B_control.csv \
-  --lfc-col logFC --padj-col FDR --group-names PL12 IL22 --out results_edger
+  --interaction           interaction.csv \
+  --lfc-col logFC --padj-col FDR --pvalue-col PValue --preset lenient \
+  --group-names PL12 IL22 --out results_edger
 \end{shcode}
 
 The classification, summaries, asymmetry test and figures are the same as with the built-in DESeq2
-step. On the rice example, edgeR and DESeq2 give the same model for 90\% of the genes tested by both
+step. On the rice example, edgeR and DESeq2 give the same \code{lenient} model for 90\% of the genes tested by both
 (70\% among the genes that respond according to DESeq2). The differences come from the filtering and
 statistics of each tool, not from the classifier, so report which tool was used.
 
@@ -718,23 +771,27 @@ statistics of each tool, not from the classifier, so report which tool was used.
 \begin{table}[htbp]
 \centering\small
 \caption{Classification options. Any option can be combined with any preset.}
-\begin{tabularx}{\linewidth}{>{\ttfamily\color{navy!85!black}}l c c Y}
+\begin{tabularx}{\linewidth}{>{\ttfamily\color{navy!85!black}}l c c c Y}
 \toprule
-\textsf{\textbf{option}} & \textsf{\textbf{lenient}} & \textsf{\textbf{strict}} & \textsf{\textbf{meaning}}\\
+\textsf{\textbf{option}} & \textsf{\textbf{evidence}} & \textsf{\textbf{lenient}} & \textsf{\textbf{strict}} & \textsf{\textbf{meaning}}\\
 \midrule
-alpha & 0.05 & 0.05 & adjusted p-value threshold (any value)\\
-min\_abs\_lfc & 0 & 0 & minimum \(|\log_2\mathrm{FC}|\) for a significant change\\
-na\_action & \code{not\_de} & \code{unclassified} & how a missing \code{padj} is treated\\
-require\_basal\_difference & no & yes & primed calls need a significant basal difference\\
-equivalence\_margin & none & none & if set, ``same level'' must pass a TOST equivalence test\\
-sign\_digits & 2 & 2 & rounding of log2FC before taking its sign\\
+rules & joint & marginal & marginal & positive evidence for each part of a call, or the published rules\\
+multiplicity & stagewise & -- & -- & error control of the joint rules\\
+alpha & 0.05 & 0.05 & 0.05 & false discovery rate / adjusted p-value threshold\\
+min\_abs\_lfc & 0 & 0 & 0 & minimum \(|\log_2\mathrm{FC}|\) for a response\\
+na\_action & \code{unclassified} & \code{not\_de} & \code{unclassified} & how missing statistics are treated\\
+require\_basal\_difference & yes & no & yes & primed calls need a significant basal difference\\
+equivalence\_margin & 1 & none & none & ``same level'' must pass a TOST equivalence test\\
+sign\_digits & 2 & 2 & 2 & rounding of log2FC before taking its sign\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \begin{pycode}
-alt.classify_responses(tabs, preset="strict")
-alt.classify_responses(tabs, preset="lenient", equivalence_margin=0.5, alpha=0.01)
+alt.classify_responses(tabs)                                  # evidence (default)
+alt.classify_responses(tabs, equivalence_margin=0.585)        # stricter margin (1.5-fold)
+alt.classify_responses(tabs, multiplicity="joint_bh")         # conservative error control
+alt.classify_responses(tabs, preset="lenient")                # published rules
 \end{pycode}
 
 \subsubsection*{Significance threshold (\code{alpha})}
@@ -766,7 +823,9 @@ example, \code{alpha = 0.01} gives 2,595 primed genes (64\% of responsive genes)
 (62\%) with 0.05. Report the value used.
 
 \subsubsection*{Missing adjusted p-values}
-DESeq2 sets \code{padj} to missing for low-count genes (independent filtering) and outliers. Under
+DESeq2 sets \code{padj} to missing for low-count genes (independent filtering) and outliers. The
+\code{evidence} preset reads raw p-values, which independent filtering keeps, so this matters
+mostly for the published rules. Under
 \code{lenient} a missing value counts as ``not significant'', which pushes features towards
 the primed class; the \code{flags} column marks them with \code{na\_treated\_as\_not\_de}. With
 \code{na\_action="unclassified"} they are labelled \code{unclassified} instead.
@@ -784,14 +843,16 @@ With \code{equivalence\_margin} \(=m\) (log2 units), the matching contrast must 
 p_{\mathrm{TOST}} = \max\left\{\, P\!\left(Z > \frac{\widehat{\beta}+m}{\mathrm{SE}}\right),\;
                                P\!\left(Z < \frac{\widehat{\beta}-m}{\mathrm{SE}}\right) \right\},
 \]
-adjusted with Benjamini--Hochberg across features. This is the construction DESeq2 uses with
+adjusted with Benjamini--Hochberg across features under the published rules and entered in the
+stage-wise procedure under \code{evidence}. This is the construction DESeq2 uses with
 \code{altHypothesis = "lessAbs"}. Features that are neither different nor equivalent are labelled
-\code{unresolved}. Choose \(m\) before looking at the data; 0.5--1 is common.
+\code{unresolved}. Choose \(m\) before looking at the data. The default, 1, can be shown with three
+replicates; 0.585 (1.5-fold) is stricter.
 
 \begin{note}[Which preset?]
-Use \code{lenient} to reproduce or compare with the original publication. Use \code{strict}, ideally with
-an equivalence margin, when you want to claim that a group is pre-adapted, and always when the two
-groups are near-isogenic. Reporting both is the most informative choice.
+Use \code{evidence} (the default) for new analyses, and report the margin and the number of
+\code{unresolved} features, which tell how much the data can decide. Use \code{lenient} to reproduce
+or compare with the original publication.
 \end{note}
 
 % ================================================================== 8
@@ -812,7 +873,7 @@ groups are near-isogenic. Reporting both is the most informative choice.
       {-0.95}/{summary.tsv}/{counts and percentages per model and case},
       {-1.45}/{primed\_asymmetry.tsv}/{direction test for primed states},
       {-1.95}/{normalized\_counts.tsv}/{size-factor normalized counts},
-      {-2.45}/{contrasts/contrast\_<key>.tsv}/{full DESeq2 tables of the five contrasts},
+      {-2.45}/{contrasts/contrast\_<key>.tsv}/{full DESeq2 tables of the six contrasts},
       {-2.95}/{model\_patterns.png / .pdf}/{the fifteen patterns with counts and percentages},
       {-3.45}/{model\_summary.png / .pdf}/{bar chart of genes per model and case}}
     { \draw[muted] (0.15,\y+0.25) |- (0.45,\y);
@@ -839,8 +900,12 @@ model, case & the two parts of the label\\
 primed\_group & group whose control level equals the other's stressed level (primed only)\\
 responding\_group & A, B, \code{both} or \code{none} (with your group names)\\
 description & a readable sentence, e.g. ``PL12 is induced under stress up to the control level of IL22''\\
-flags & \code{na\_treated\_as\_not\_de}, \code{basal\_difference\_not\_significant}\\
-<key>\_log2FoldChange, <key>\_padj & statistics of the five contrasts\\
+flags & why a call deserves attention, e.g.\ \code{interaction\_not\_significant},
+        \code{basal\_difference\_not\_supported}, \code{levels\_neither\_different\_nor\_equivalent} (evidence);
+        \code{na\_treated\_as\_not\_de}, \code{basal\_difference\_not\_significant} (published rules)\\
+baseMean & mean of normalized counts\\
+<key>\_log2FoldChange, <key>\_pvalue, <key>\_padj & statistics of each contrast\\
+screen\_padj, q\_primed, q\_unique & \code{evidence}: screening-stage and stage-wise adjusted p-values\\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -854,7 +919,9 @@ a common source of confusion when reporting results.
 \code{primed\_asymmetry()} asks whether one group is \emph{more often} primed. A larger raw number of
 primed genes in one direction can simply mean that one group has more responsive genes; the test
 compares the \emph{fraction} of single-group responses that end in a primed state, with Fisher's
-exact test.
+exact test, and also within 16 strata of response size and mean expression with the
+Cochran--Mantel--Haenszel test, because the fraction itself depends on how strongly and how
+precisely each group's responses are measured. Treat both as descriptive.
 
 \subsection{Figures}
 
@@ -1143,37 +1210,41 @@ python run_python.py        # or: Rscript run_r.R
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.9\linewidth]{figures/rice_patterns.pdf}
-\caption{Rice example, \code{lenient} preset (Ctrl = control, NaCl = salt). 25\,045 genes after filtering.}
+\caption{Rice example, \code{evidence} preset (Ctrl = control, NaCl = salt). 25\,045 genes after filtering; unresolved genes are not drawn.}
 \label{fig:rice}
 \end{figure}
 
 \begin{table}[htbp]
 \centering\small
-\caption{Rice: number of genes per model under the two presets.}
-\begin{tabular}{l r r}
+\caption{Rice: number of genes per model under the three presets.}
+\begin{tabular}{l r r r}
 \toprule
-\textsf{\textbf{model}} & \textsf{\textbf{lenient}} & \textsf{\textbf{strict}}\\
+\textsf{\textbf{model}} & \textsf{\textbf{evidence}} & \textsf{\textbf{lenient}} & \textsf{\textbf{strict}}\\
 \midrule
-primed 1 / 2 / 3 / 4 & 281 / 407 / 1\,744 / 1\,793 & 35 / 72 / 297 / 189\\
-shared 1 / 2 & 563 / 335 & 563 / 335\\
-unique 1 / 2 / 3 / 4 & 617 / 628 / 152 / 185 & 2\,024 / 2\,180 / 389 / 514\\
-opposite 1 / 2 & 88 / 41 & 88 / 41\\
-no response 1 / 2 / 3 & 174 / 196 / 17\,841 & 174 / 196 / 13\,587\\
-unclassified & 0 & 4\,361\\
+primed 1 / 2 / 3 / 4 & 22 / 7 / 40 / 68 & 281 / 407 / 1\,744 / 1\,793 & 35 / 72 / 297 / 189\\
+shared 1 / 2 & 443 / 225 & 563 / 335 & 563 / 335\\
+unique 1 / 2 / 3 / 4 & 91 / 78 / 33 / 43 & 617 / 628 / 152 / 185 & 2\,024 / 2\,180 / 389 / 514\\
+opposite 1 / 2 & 39 / 21 & 88 / 41 & 88 / 41\\
+no response 1 / 2 / 3 & 221 / 220 / 20\,179 & 174 / 196 / 17\,841 & 174 / 196 / 13\,587\\
+unresolved 1 / 2 / 3 / 4 & 312 / 431 / 1\,289 / 1\,279 & 0 / 0 / 0 / 0 & 0 / 0 / 0 / 0\\
+unclassified & 4 & 0 & 4\,361\\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \textbf{What it shows.}
 \begin{itemize}
-  \item The sensitive line reacts much more: 4\,782 single-line responses in PL12 against 1\,025 in IL22,
+  \item The sensitive line reacts much more: 5\,809 genes change in PL12 against 2\,052 in IL22,
         consistent with IL22 experiencing less stress.
-  \item The lines are nearly isogenic, so basal differences are rare (370 non-responsive genes). Under
-        the \code{lenient} rules 62\% of the responsive genes are called primed, mostly because a gene
-        that responds in one line is ``not significantly different'' from the unchanged level of the other.
-        Requiring a basal difference keeps 593 of 4\,225.
-  \item The apparent asymmetry (74.0\% vs 67.1\%, \(p=1.2\times10^{-5}\)) disappears under \code{strict}
-        (10.4\% vs 10.6\%, \(p=0.82\)).
+  \item The lines are nearly isogenic, so basal differences are rare. Under the \code{lenient} rules 62\% of
+        the responsive genes are called primed, mostly because a gene that responds in one line is
+        ``not significantly different'' from the unchanged level of the other. The \code{evidence} preset
+        keeps 137 primed genes and leaves 3\,311 single-line responses unresolved, 2\,476 of them because
+        the interaction is not significant.
+  \item The 4\,361 genes that \code{strict} leaves unclassified are low-count genes and hold only 64 of
+        the 4\,225 lenient primed genes, so the drop from \code{lenient} to \code{strict} is not caused by them.
+  \item The fraction of single-line responses that end primed differs between the lines under every
+        preset, in size and direction; treat it as descriptive.
 \end{itemize}
 
 \subsection{Human: ovarian cancer cells and brequinar (GEO GSE283381)}
@@ -1187,7 +1258,7 @@ were merged into one matrix without any transformation.
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.9\linewidth]{figures/ovarian_patterns.pdf}
-\caption{Ovarian example, \code{lenient} preset (Veh = vehicle, BQ = brequinar). 24\,546 genes after filtering.}
+\caption{Ovarian example, \code{evidence} preset (Veh = vehicle, BQ = brequinar). 24\,546 genes after filtering; unresolved genes are not drawn.}
 \label{fig:ovarian}
 \end{figure}
 
@@ -1195,35 +1266,37 @@ were merged into one matrix without any transformation.
 \centering
 \includegraphics[width=\linewidth]{figures/ovarian_genes.pdf}
 \caption{Real genes from the ovarian example, one per model (normalized counts; dots are replicates,
-bars are means). \textsf{MDGA1}: induced by brequinar in the sensitive cells up to the constitutive level of
-the resistant cells (primed 3, \code{strict} preset).}
+bars are means), classified with the \code{evidence} preset. The primed 3 gene is induced by brequinar
+in the sensitive cells up to the constitutive level of the resistant cells.}
 \label{fig:genes}
 \end{figure}
 
 \begin{table}[htbp]
 \centering\small
-\caption{Ovarian cells: number of genes per model under the two presets.}
-\begin{tabular}{l r r}
+\caption{Ovarian cells: number of genes per model under the three presets.}
+\begin{tabular}{l r r r}
 \toprule
-\textsf{\textbf{model}} & \textsf{\textbf{lenient}} & \textsf{\textbf{strict}}\\
+\textsf{\textbf{model}} & \textsf{\textbf{evidence}} & \textsf{\textbf{lenient}} & \textsf{\textbf{strict}}\\
 \midrule
-primed 1 / 2 / 3 / 4 & 476 / 487 / 617 / 435 & 162 / 179 / 159 / 146\\
-shared 1 / 2 & 4\,096 / 3\,585 & 4\,096 / 3\,585\\
-unique 1 / 2 / 3 / 4 & 1\,036 / 868 / 1\,281 / 781 & 1\,409 / 1\,123 / 1\,568 / 1\,072\\
-opposite 1 / 2 & 37 / 46 & 37 / 46\\
-no response 1 / 2 / 3 & 586 / 768 / 9\,447 & 586 / 768 / 6\,755\\
-unclassified & 0 & 2\,855\\
+primed 1 / 2 / 3 / 4 & 49 / 70 / 54 / 41 & 476 / 487 / 617 / 435 & 162 / 179 / 159 / 146\\
+shared 1 / 2 & 3\,266 / 3\,068 & 4\,096 / 3\,585 & 4\,096 / 3\,585\\
+unique 1 / 2 / 3 / 4 & 76 / 178 / 114 / 90 & 1\,036 / 868 / 1\,281 / 781 & 1\,409 / 1\,123 / 1\,568 / 1\,072\\
+opposite 1 / 2 & 25 / 21 & 37 / 46 & 37 / 46\\
+no response 1 / 2 / 3 & 780 / 982 / 11\,709 & 586 / 768 / 9\,447 & 586 / 768 / 6\,755\\
+unresolved 1 / 2 / 3 / 4 & 1\,178 / 855 / 1\,204 / 783 & 0 / 0 / 0 / 0 & 0 / 0 / 0 / 0\\
+unclassified & 3 & 0 & 2\,855\\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \textbf{What it shows.}
 \begin{itemize}
-  \item Brequinar changes many genes in both lines: most responsive genes are shared (7\,681 of 13\,745).
-  \item The two cell lines differ at basal level for many genes, so \code{strict} keeps about a third of
-        the primed calls (646 of 2\,015), compared with one in seven in rice.
-  \item Neither line is globally more primed: 35.6\% vs 31.8\% under \code{lenient} (\(p=0.002\)) and
-        10.8\% vs 11.4\% under \code{strict} (\(p=0.43\)).
+  \item Brequinar changes many genes in both lines: most responsive genes are shared (6\,334 of 11\,072
+        under \code{evidence}).
+  \item Under \code{evidence}, 214 genes are primed and 4\,020 single-line responses are unresolved,
+        3\,936 of them because the interaction is not significant.
+  \item The oxidative phosphorylation genes that the lenient rules call induced only in CisR are mostly
+        unresolved: CisR induces them more than CisS, but the difference is not significant.
 \end{itemize}
 
 % ================================================================== 11
@@ -1233,7 +1306,7 @@ unclassified & 0 & 2\,855\\
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\linewidth]{figures/lenient_vs_strict.pdf}
-\caption{Primed genes under the two presets. The reduction is strongest when the groups have few
+\caption{Primed genes under the three presets. The reduction is strongest when the groups have few
 basal differences (rice).}
 \label{fig:pvs}
 \end{figure}
@@ -1241,18 +1314,23 @@ basal differences (rice).}
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\linewidth]{figures/asymmetry.pdf}
-\caption{Fraction of single-group responses that end in a primed state. Under the \code{lenient}
-rules a small asymmetry appears in both data sets; under \code{strict} it disappears.}
+\caption{Fraction of single-group responses that end in a primed state, under the \code{lenient}
+and \code{evidence} presets, with the p value of the stratified Cochran--Mantel--Haenszel test. The
+difference changes in size and direction with the rules, so it is descriptive.}
 \label{fig:asym}
 \end{figure}
 
 \begin{itemize}
   \item \textbf{False positives flow into the primed class.} A false-positive response in one group, for a gene
         whose basal level does not differ between groups, is classified as primed under the
-        \code{lenient} rules. \code{require\_basal\_difference} blocks this route.
+        \code{lenient} rules. The basal requirement of \code{evidence} and \code{strict} blocks this route.
+        In simulations with three replicates, 25\% of the lenient primed calls were wrong, against 1\%
+        under \code{evidence}.
   \item \textbf{Unique vs shared.} ``Significant in A and not in B'' does not prove that the responses
-        differ. If the difference of responses is your question, test the interaction
-        (\code{\textasciitilde{} group + group:condition}) separately.
+        differ. The \code{evidence} preset therefore requires a significant interaction; a unique call
+        can still be a response of both groups of different size, with the smaller one undetected.
+  \item \textbf{Unresolved genes.} Many single-group responses stay unresolved with three replicates.
+        This is the honest outcome, and their number tells how much the data can decide.
   \item \textbf{Directional claims.} Use \code{primed\_asymmetry()} before concluding that one group is
         more pre-adapted.
   \item \textbf{Equal stress?} The same treatment may be perceived differently by the two groups; fewer
@@ -1288,41 +1366,39 @@ res = alt.run_altiro(
 
 Any other one-to-one ortholog table (OrthoFinder single-copy orthogroups, Ensembl Compara, PLAZA)
 works as long as it has one column per species. Remember that basal differences between species mix
-biology with technical effects such as reference quality, transcript length and annotation.
+biology with technical effects such as reference quality, transcript length and annotation; the length
+offsets below remove only the length part.
 
-\subsection{Optional length correction}
+\subsection{Gene length}
 
 Orthologs can differ in transcript length between the two species, and longer transcripts collect
-more reads. The original tomato study corrected for this before running DESeq2. The same correction is
-available in \code{merge\_ortholog\_counts()}: with \code{length\_normalize=True} the count \(E\) of each
-gene is divided by its length in kilobases \(L_{\mathrm{kb}}\) and rounded,
-\[ Q = \mathrm{round}\!\left(E / L_{\mathrm{kb}}\right), \]
-separately for each species and before the two matrices are merged. The result is still a matrix of
-\textbf{integers}, so it can be passed directly to DESeq2 or PyDESeq2. Lengths are given in base pairs,
-one vector per species, named by gene id:
-
-\begin{pycode}
-lengths_a = pd.read_csv("lengths_A.tsv", sep="\t", index_col=0)["length"]   # gene -> bp
-lengths_b = pd.read_csv("lengths_B.tsv", sep="\t", index_col=0)["length"]
-counts = alt.merge_ortholog_counts(counts_a, counts_b, orth,
-                                   lengths_a=lengths_a, lengths_b=lengths_b,
-                                   length_normalize=True)
-\end{pycode}
+more reads. Give the lengths to the model instead of changing the counts: in R, \code{run\_contrasts()}
+and \code{altiro()} take \code{lengths}, a table with the length of each ortholog in A and in B, which
+\code{ortholog\_lengths()} builds in the row order of the merged matrix. The lengths enter DESeq2 as gene-
+and sample-specific normalization factors (\code{estimateSizeFactors(normMatrix = )}), as \code{tximport}
+does with average transcript lengths, so the counts keep their negative-binomial distribution.
 
 \begin{rcode}
-lengths_a <- setNames(len_a$length, len_a$gene)   # named vector, gene -> bp
-lengths_b <- setNames(len_b$length, len_b$gene)
-counts <- merge_ortholog_counts(counts_a, counts_b, orth,
-                                lengths_a = lengths_a, lengths_b = lengths_b,
-                                length_normalize = TRUE)
+counts <- merge_ortholog_counts(counts_a, counts_b, orth)
+L <- ortholog_lengths(orth, lengths_a, lengths_b)   # named vectors, gene -> bp
+res <- altiro(counts, samples, group_col = "species", condition_col = "treatment",
+              group_a = "S_lycopersicum", group_b = "S_pennellii",
+              control = "control", stress = "drought", lengths = L)
 \end{rcode}
 
-\begin{caution}[Use it knowingly]
-The corrected values are no longer raw read counts. Dividing by length shrinks the counts of long genes
-and changes the mean--variance relationship that DESeq2 models, so significance is computed on a
-different scale. The option is off by default; use it to replicate the published analysis or as a
-sensitivity check, and never when both groups share a genome (the same gene has the same length in
-both groups).
+Only relative lengths matter: a ratio that is the same for every ortholog is absorbed by library-size
+normalization. PyDESeq2 has no normalization factors, so in Python compute the contrasts in R (or with
+another tool that models length) and classify them with \code{read\_contrasts()};
+\code{alt.ortholog\_lengths()} writes the table that R needs.
+
+\begin{caution}[The rounded correction is deprecated]
+The correction of the original tomato study, \code{merge\_ortholog\_counts(..., length\_normalize=True)},
+divides each count by its length in kilobases and rounds it, \(Q = \mathrm{round}(E/L_{\mathrm{kb}})\).
+It changes the mean--variance relationship that DESeq2 models and is deprecated since 0.7.0: it gives a
+warning and is kept only to reproduce the published analysis. In simulations of two species without any
+correction, 21--30\% of the orthologs without a true basal difference had a significant basal contrast;
+both the offsets and the rounded correction brought this below 1\%. The cross-species path has been
+checked only with simulations.
 \end{caution}
 
 % ================================================================== 13
@@ -1334,8 +1410,8 @@ both groups).
         sets, on a shared fixture used by both test suites, and on both worked examples.
   \item \textbf{Differential-expression engine: very close.} DESeq2 and PyDESeq2 are separate
         implementations. Fold changes agree almost perfectly (correlation \(>0.9999\)), but adjusted
-        p-values near the threshold can differ: 99.5\% of labels agreed on the rice example and 96.3\% on
-        the ovarian one.
+        p-values near the threshold can differ: with the \code{evidence} preset 99.6\% of labels agreed on
+        the rice example and 98.1\% on the ovarian one (99.5\% and 96.3\% with \code{lenient}).
 \end{itemize}
 
 \begin{tip}[Exact agreement across languages]

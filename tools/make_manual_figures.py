@@ -19,10 +19,11 @@ plot_model_patterns(group_names=("Group A (reference)", "Group B (comparison)"))
 
 cls_all, norm_all = {}, {}
 for key, (d, names, cond, exname) in EX.items():
-    tabs = alt.read_contrasts({k: f"{d}/results_r/contrasts/contrast_{k}.tsv" for k in alt.CONTRAST_KEYS})
-    cls = alt.classify_responses(tabs, group_names=names)
+    tabs = alt.read_contrasts({k: f"{d}/results_r/contrasts/contrast_{k}.tsv" for k in alt.ALL_CONTRAST_KEYS})
+    cls = alt.classify_responses(tabs, group_names=names)                     # evidence (default)
     strict = alt.classify_responses(tabs, preset="strict", group_names=names)
-    cls_all[key] = (cls, strict)
+    lenient = alt.classify_responses(tabs, preset="lenient", group_names=names)
+    cls_all[key] = (cls, strict, lenient)
     plot_model_patterns(cls, condition_labels=cond).savefig(f"{OUT}/{key}_patterns.pdf", bbox_inches="tight")
     f = plot_summary(cls); f.set_size_inches(5.2, 4.6); f.tight_layout(); f.savefig(f"{OUT}/{key}_summary.pdf", bbox_inches="tight")
     norm = pd.read_csv(f"{d}/results_r/normalized_counts.tsv", sep="\t", index_col=0)
@@ -51,7 +52,7 @@ def gene_panel(key, picks, fname):
     axes[0].set_ylabel("log2(normalized count + 1)", fontsize=7.5)
     fig.tight_layout(); fig.savefig(f"{OUT}/{fname}", bbox_inches="tight"); plt.close(fig)
 
-cls, strict = cls_all["ovarian"]
+cls, strict, lenient = cls_all["ovarian"]
 def top(df, label, col="a_response_log2FoldChange", asc=False, coding=True):
     sub = df[df.label == label]
     if coding:
@@ -60,25 +61,25 @@ def top(df, label, col="a_response_log2FoldChange", asc=False, coding=True):
     expr = norm_all["ovarian"].mean(axis=1)
     sub = sub[expr.reindex(sub.index).fillna(0) >= 300]
     return sub.sort_values(col, ascending=asc).index[0]
-picks = [(top(strict, "primed_3"), "primed_3"),
+picks = [(top(cls, "primed_3"), "primed_3"),
          (top(cls, "shared_1"), "shared_1"),
          (top(cls, "unique_1"), "unique_1"),
          (top(cls, "unique_3", col="b_response_log2FoldChange"), "unique_3")]
 print("ovarian picks:", picks)
 gene_panel("ovarian", picks, "ovarian_genes.pdf")
 
-# lenient vs strict, both data sets
+# primed calls under the three presets, both data sets
 fig, axes = plt.subplots(1, 2, figsize=(8.6, 3.0))
 for ax, key, title in zip(axes, ["rice", "ovarian"], ["Rice (GSE167342)", "Ovarian cells (GSE283381)"]):
-    c, s = cls_all[key]
+    e, s, l = cls_all[key]
     labs = [f"primed_{i}" for i in range(1, 5)]
-    pv = [int((c.label == l).sum()) for l in labs]; sv = [int((s.label == l).sum()) for l in labs]
     x = np.arange(4)
-    ax.bar(x - 0.2, pv, 0.4, color="#9aa7c7", label="lenient preset")
-    ax.bar(x + 0.2, sv, 0.4, color="#2f4b8a", label="strict preset")
-    for xi, a, b in zip(x, pv, sv):
-        ax.text(xi - 0.2, a, str(a), ha="center", va="bottom", fontsize=6.5)
-        ax.text(xi + 0.2, b, str(b), ha="center", va="bottom", fontsize=6.5)
+    for off, df, col, name in ((-0.27, l, "#c9d0e3", "lenient preset"), (0, s, "#7f8fbf", "strict preset"),
+                               (0.27, e, "#1b3166", "evidence preset (default)")):
+        v = [int((df.label == lab).sum()) for lab in labs]
+        ax.bar(x + off, v, 0.27, color=col, label=name)
+        for xi, vi in zip(x, v):
+            ax.text(xi + off, vi, str(vi), ha="center", va="bottom", fontsize=6)
     ax.set_xticks(x); ax.set_xticklabels([f"primed {i}" for i in range(1, 5)], fontsize=8)
     ax.set_title(title, fontsize=9); ax.spines[["top", "right"]].set_visible(False); ax.tick_params(axis="y", labelsize=7)
 axes[0].set_ylabel("Primed genes", fontsize=8); axes[1].legend(fontsize=7, frameon=False)
@@ -87,18 +88,18 @@ fig.tight_layout(); fig.savefig(f"{OUT}/lenient_vs_strict.pdf", bbox_inches="tig
 # asymmetry fractions
 fig, axes = plt.subplots(1, 2, figsize=(8.6, 2.8))
 for ax, key, title in zip(axes, ["rice", "ovarian"], ["Rice (GSE167342)", "Ovarian cells (GSE283381)"]):
-    c, s = cls_all[key]
-    a_p, a_s = alt.primed_asymmetry(c), alt.primed_asymmetry(s)
+    e, s, l = cls_all[key]
+    a_p, a_e = alt.primed_asymmetry(l), alt.primed_asymmetry(e)
     x = np.arange(2)
-    ax.bar(x - 0.2, 100 * a_p.fraction_primed, 0.4, color="#9aa7c7", label="lenient")
-    ax.bar(x + 0.2, 100 * a_s.fraction_primed, 0.4, color="#2f4b8a", label="strict")
+    ax.bar(x - 0.2, 100 * a_p.fraction_primed, 0.4, color="#c9d0e3", label="lenient")
+    ax.bar(x + 0.2, 100 * a_e.fraction_primed, 0.4, color="#1b3166", label="evidence")
     ax.set_xticks(x); ax.set_xticklabels([f"{g}-only\nresponders" for g in a_p.responding_group], fontsize=7.5)
     ax.set_ylim(0, 100); ax.set_ylabel("% ending primed", fontsize=7.5); ax.tick_params(axis="y", labelsize=7)
-    ax.set_title(f"{title}\nFisher p: lenient {a_p.fisher_pvalue[0]:.1g}, strict {a_s.fisher_pvalue[0]:.2f}", fontsize=8.5)
+    ax.set_title(f"{title}\nstratified CMH p: lenient {a_p.cmh_pvalue[0]:.2g}, evidence {a_e.cmh_pvalue[0]:.2g}", fontsize=8.5)
     ax.spines[["top", "right"]].set_visible(False)
 axes[1].legend(fontsize=7, frameon=False)
 fig.tight_layout(); fig.savefig(f"{OUT}/asymmetry.pdf", bbox_inches="tight"); plt.close(fig)
 
 for key in EX:
-    c, s = cls_all[key]
+    c = cls_all[key][0]
     print(key, len(c), alt.summarize_classification(c).set_index("label")["n"].to_dict())
