@@ -9,7 +9,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import __version__
-from .classify import CONTRAST_KEYS, classify_responses, model_definitions, primed_asymmetry, summarize_classification
+from .classify import CONTRAST_KEYS, DEFAULT_PRESET, INTERACTION_KEY, classify_responses, model_definitions, primed_asymmetry, summarize_classification
 
 
 def _read_table(path: str, index_col=0) -> pd.DataFrame:
@@ -22,8 +22,9 @@ def _read_table(path: str, index_col=0) -> pd.DataFrame:
 
 def _add_classification_args(p: argparse.ArgumentParser) -> None:
     g = p.add_argument_group("classification")
-    g.add_argument("--preset", default="lenient", choices=["lenient", "strict", "paper"],
-                   help="lenient (default, published rules) or strict; 'paper' is the former name of lenient")
+    g.add_argument("--preset", default=DEFAULT_PRESET, choices=["evidence", "lenient", "strict", "paper"],
+                   help="evidence (default: response + interaction + equivalence, joint tests), lenient "
+                        "(published rules) or strict; 'paper' is the former name of lenient")
     g.add_argument("--alpha", type=float, default=0.05)
     g.add_argument("--min-abs-lfc", type=float, default=None)
     g.add_argument("--na-action", choices=["not_de", "unclassified"], default=None)
@@ -93,7 +94,10 @@ def cmd_classify(a) -> None:
     from .contrasts import read_contrasts
 
     paths = {k: getattr(a, k) for k in CONTRAST_KEYS}
-    tables = read_contrasts(paths, id_col=a.id_col, lfc_col=a.lfc_col, padj_col=a.padj_col, se_col=a.se_col)
+    if a.interaction:
+        paths[INTERACTION_KEY] = a.interaction
+    tables = read_contrasts(paths, id_col=a.id_col, lfc_col=a.lfc_col, padj_col=a.padj_col, se_col=a.se_col,
+                            pvalue_col=a.pvalue_col)
     names = tuple(a.group_names) if a.group_names else ("A", "B")
     cls = classify_responses(tables, preset=a.preset, group_names=names, label_style=_label_style(a),
                              **_overrides(a))
@@ -162,13 +166,16 @@ def build_parser() -> argparse.ArgumentParser:
     _add_plot_args(r)
     r.set_defaults(func=cmd_run)
 
-    c = sub.add_parser("classify", help="classify from five precomputed contrast tables")
+    c = sub.add_parser("classify", help="classify from precomputed contrast tables")
     for k in CONTRAST_KEYS:
         c.add_argument(f"--{k.replace('_', '-')}", dest=k, required=True, help=f"table for {k}")
+    c.add_argument("--interaction", default=None,
+                   help="table for (B stress - B control) - (A stress - A control); needed by --preset evidence")
     c.add_argument("--id-col", default=None, help="feature id column (default: first column)")
     c.add_argument("--lfc-col", default="log2FoldChange", help="log2 fold change column (edgeR/limma: logFC)")
     c.add_argument("--padj-col", default="padj", help="adjusted p-value column (edgeR: FDR, limma: adj.P.Val)")
-    c.add_argument("--se-col", default="lfcSE", help="standard error column, only for --equivalence-margin")
+    c.add_argument("--pvalue-col", default="pvalue", help="raw p-value column (edgeR: PValue, limma: P.Value)")
+    c.add_argument("--se-col", default="lfcSE", help="standard error column (evidence preset, --equivalence-margin)")
     c.add_argument("--out", required=True)
     _add_classification_args(c)
     _add_plot_args(c)
@@ -189,7 +196,8 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--orthologs", required=True)
     m.add_argument("--lengths-a", default=None)
     m.add_argument("--lengths-b", default=None)
-    m.add_argument("--length-normalize", action="store_true")
+    m.add_argument("--length-normalize", action="store_true",
+                   help="deprecated: round(E/L) correction of the original publication; model length in R instead")
     m.add_argument("--out", required=True)
     m.set_defaults(func=cmd_merge)
 

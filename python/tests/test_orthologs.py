@@ -42,14 +42,25 @@ def test_merge_and_length_normalization():
     orth = pd.DataFrame({"ortholog_id": ["o1", "o2"], "gene_a": ["a1", "a2"], "gene_b": ["b1", "b2"]})
     m = merge_ortholog_counts(ca, cb, orth)
     assert m.shape == (2, 4) and m.loc["o1", "b_s1"] == 60
-    m2 = merge_ortholog_counts(ca, cb, orth, lengths_a=pd.Series({"a1": 2000, "a2": 500}),
-                               lengths_b=pd.Series({"b1": 1000, "b2": 4000}), length_normalize=True)
+    with pytest.warns(FutureWarning, match="deprecated"):
+        m2 = merge_ortholog_counts(ca, cb, orth, lengths_a=pd.Series({"a1": 2000, "a2": 500}),
+                                   lengths_b=pd.Series({"b1": 1000, "b2": 4000}), length_normalize=True)
     assert m2.loc["o1", "a_c1"] == 50 and m2.loc["o2", "a_c1"] == 20 and m2.loc["o2", "b_c1"] == 1
     # normalized values stay integer counts (rounded), as DESeq2 requires
     assert all(pd.api.types.is_integer_dtype(t) for t in m2.dtypes)
-    m3 = merge_ortholog_counts(ca, cb, orth, lengths_a=pd.Series({"a1": 3000, "a2": 700}),
-                               lengths_b=pd.Series({"b1": 1300, "b2": 4100}), length_normalize=True)
+    with pytest.warns(FutureWarning):
+        m3 = merge_ortholog_counts(ca, cb, orth, lengths_a=pd.Series({"a1": 3000, "a2": 700}),
+                                   lengths_b=pd.Series({"b1": 1300, "b2": 4100}), length_normalize=True)
     assert all(pd.api.types.is_integer_dtype(t) for t in m3.dtypes)
+
+
+def test_ortholog_lengths_follow_merged_rows():
+    from altiro import ortholog_lengths
+
+    orth = pd.DataFrame({"ortholog_id": ["o1", "o2"], "gene_a": ["a1", "a2"], "gene_b": ["b1", "b2"]})
+    L = ortholog_lengths(orth, pd.Series({"a1": 2000, "a2": 500}), pd.Series({"b1": 1000, "b2": 4000}))
+    assert list(L.index) == ["o1", "o2"]
+    assert L.loc["o2"].tolist() == [500.0, 4000.0]
 
 
 def test_merge_rejects_non_one_to_one():

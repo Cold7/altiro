@@ -13,13 +13,14 @@ altiro(
   group_b,
   control,
   stress,
-  preset = c("lenient", "strict", "paper"),
+  preset = c("evidence", "lenient", "strict", "paper"),
   min_total_count = 10,
   alpha = 0.05,
   filter_alpha = NULL,
   round_counts = FALSE,
   quiet = TRUE,
   group_names = NULL,
+  lengths = NULL,
   ...
 )
 }
@@ -36,7 +37,8 @@ sensitive species or line), B the comparison (e.g. the tolerant one).}
 
 \item{control, stress}{Levels of \code{condition_col}.}
 
-\item{preset}{\code{"lenient"} (default) or \code{"strict"}.}
+\item{preset}{\code{"evidence"} (default), \code{"lenient"} or \code{"strict"}; see
+\code{\link[=classification_options]{classification_options()}}.}
 
 \item{min_total_count}{Features with a total count \code{<=} this value are
 removed before fitting (the published script used \code{rowSums > 10}).}
@@ -54,6 +56,11 @@ classified with 0.05.}
 \item{group_names}{Display names for groups A and B in descriptions,
 summaries and figures (default: \code{group_a} and \code{group_b}, i.e. the values of
 the sample table).}
+
+\item{lengths}{Optional feature lengths for cross-species designs: a data
+frame or matrix with row names = feature ids and two columns, the length
+of each ortholog in group A and in group B (as written by
+\code{ortholog_lengths()}), or a matrix with one column per sample.}
 
 \item{...}{Classification options passed to \code{\link[=classify_responses]{classify_responses()}}, e.g.
 \code{equivalence_margin = 0.5}.}

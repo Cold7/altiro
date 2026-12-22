@@ -4,7 +4,8 @@
 #' [summarize_classification()] and [primed_asymmetry()].
 #'
 #' @inheritParams run_contrasts
-#' @param preset `"lenient"` (default) or `"strict"`.
+#' @param preset `"evidence"` (default), `"lenient"` or `"strict"`; see
+#'   [classification_options()].
 #' @param group_names Display names for groups A and B in descriptions,
 #'   summaries and figures (default: `group_a` and `group_b`, i.e. the values of
 #'   the sample table).
@@ -21,13 +22,14 @@
 #' }
 #' @export
 altiro <- function(counts, samples, group_col, condition_col, group_a, group_b, control, stress,
-                          preset = c("lenient", "strict", "paper"), min_total_count = 10, alpha = 0.05,
-                          filter_alpha = NULL, round_counts = FALSE, quiet = TRUE, group_names = NULL, ...) {
+                   preset = c("evidence", "lenient", "strict", "paper"), min_total_count = 10, alpha = 0.05,
+                   filter_alpha = NULL, round_counts = FALSE, quiet = TRUE, group_names = NULL, lengths = NULL,
+                   ...) {
   preset <- match.arg(preset)
   cs <- run_contrasts(counts, samples, group_col = group_col, condition_col = condition_col,
                       group_a = group_a, group_b = group_b, control = control, stress = stress,
                       min_total_count = min_total_count, alpha = alpha, filter_alpha = filter_alpha,
-                      round_counts = round_counts, quiet = quiet)
+                      round_counts = round_counts, quiet = quiet, lengths = lengths)
   if (!is.null(group_names)) {
     if (length(group_names) != 2) stop("group_names must have exactly two elements: c(A, B)")
     cs$group_names <- as.character(group_names)
@@ -45,17 +47,27 @@ print.altiro <- function(x, ...) {
   s$pct_of_responsive <- round(s$pct_of_responsive, 1)
   s$pct_of_all <- round(s$pct_of_all, 1)
   print(s, row.names = FALSE)
-  a <- x$asymmetry
-  cat(sprintf("\nSingle-group responses ending primed: %s-only %.1f%%, %s-only %.1f%% (Fisher p = %.3g)\n",
-              a$responding_group[1], 100 * a$fraction_primed[1],
-              a$responding_group[2], 100 * a$fraction_primed[2], a$fisher_pvalue[1]))
+  cat("\n", .format_asymmetry(x$asymmetry), "\n", sep = "")
   invisible(x)
+}
+
+# Same wording as altiro.format_asymmetry() in Python.
+.format_asymmetry <- function(a) {
+  pct <- function(v) if (is.na(v)) "NA" else sprintf("%.1f%%", 100 * v)
+  line <- sprintf("Single-group responses ending primed (descriptive): %s-only %s, %s-only %s (Fisher p = %.3g",
+                  a$responding_group[1], pct(a$fraction_primed[1]), a$responding_group[2],
+                  pct(a$fraction_primed[2]), a$fisher_pvalue[1])
+  if ("cmh_pvalue" %in% names(a) && !is.na(a$cmh_pvalue[1])) {
+    line <- paste0(line, sprintf("; stratified by response size and expression, MH odds ratio = %.3g, CMH p = %.3g",
+                                 a$mh_odds_ratio[1], a$cmh_pvalue[1]))
+  }
+  paste0(line, ")")
 }
 
 #' Save an altiro result to disk
 #'
 #' Writes `classification.tsv`, `summary.tsv`, `primed_asymmetry.tsv`,
-#' `normalized_counts.tsv`, the five contrast tables and, with `plots = TRUE`
+#' `normalized_counts.tsv`, the six contrast tables and, with `plots = TRUE`
 #' (default), the figures `model_patterns.<fmt>` (the 15 patterns with counts)
 #' and `model_summary.<fmt>` (bar chart).
 #'

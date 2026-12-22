@@ -13,19 +13,23 @@ under a control and a stress condition.
 |---|---|
 | **primed** (1-4) | one group responds and reaches the *constitutive* level of the other group, which is therefore primed |
 | **shared** (1-2) | both groups respond in the same direction |
-| **unique** (1-4) | only one group responds |
+| **unique** (1-4) | only one group responds, beyond the other group's control level |
 | **opposite** (1-2) | both respond, in opposite directions |
 | **no response** (1-3) | neither responds (basal level higher, lower or equal) |
 
 *Primed* features are called *stress-ready* in the original publication;
 `label_style="stress_ready"` returns the old label names.
 
-The default rules reproduce exactly the classification rules of
+The default rules (preset `evidence`, since 0.7.0) require positive evidence
+for every part of a call: a response specific to one group needs a
+significant group-by-treatment interaction, a primed call also needs a basal
+difference in the expected direction and an equivalence test (TOST, twofold
+margin) showing that the responding group reaches the other group's control
+level, and errors are controlled with a stage-wise procedure (as in stageR).
+Single-group responses without that evidence are reported as `unresolved`.
+The `lenient` preset reproduces exactly the classification rules of
 Contreras-Riquelme *et al.* (2025) *PLoS One* 20(5): e0324724
 ([doi:10.1371/journal.pone.0324724](https://doi.org/10.1371/journal.pone.0324724)).
-Optional stricter rules handle missing statistics, require a basal difference
-for primed calls, and can replace "not significantly different" by a
-formal equivalence test.
 
 The same functionality is available in **Python** and **R** with the same
 function names; both give identical classifications for identical inputs.
@@ -181,9 +185,11 @@ altiro run --counts counts.tsv --samples samples.tsv --group-col line \
   --control control --stress drought --out results
 ```
 
-Already have differential-expression results? Pass the five contrasts to
-`classify_responses()`. Working with two species? Use
-`reciprocal_best_hits()` and `merge_ortholog_counts()` first.
+Already have differential-expression results? Pass the six contrasts
+(including the interaction) to `classify_responses()`, or the five of the
+published rules with `preset="lenient"`. Working with two species? Use
+`reciprocal_best_hits()` and `merge_ortholog_counts()` first, and in R give
+the ortholog lengths to the model with `lengths = ortholog_lengths(...)`.
 
 ## Documentation
 

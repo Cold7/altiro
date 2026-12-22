@@ -26,11 +26,13 @@ def main():
     print("\nPrimed-state asymmetry among single-group responders:")
     print(res.asymmetry.to_string(index=False))
 
-    # Same data, stricter rules: NA -> unclassified, basal difference required
-    strict = alt.classify_responses(res.contrasts, preset="strict", group_names=("PL12", "IL22"))
-    print("\nPrimed genes, lenient vs strict preset:",
-          int((res.classification.model == "primed").sum()), "->",
-          int((strict.model == "primed").sum()))
+    # Same contrasts, published rules (lenient) and their stricter variant
+    names = ("PL12", "IL22")
+    lenient = alt.classify_responses(res.contrasts, preset="lenient", group_names=names)
+    strict = alt.classify_responses(res.contrasts, preset="strict", group_names=names)
+    print("\nPrimed genes, evidence (default) / lenient / strict:",
+          int((res.classification.model == "primed").sum()), "/",
+          int((lenient.model == "primed").sum()), "/", int((strict.model == "primed").sum()))
 
     # Genes for which the tolerant line is primed (IL22 constitutively at the salt-induced level of PL12)
     primed = res.classification.query("label == 'primed_3'")

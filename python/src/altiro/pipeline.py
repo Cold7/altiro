@@ -1,4 +1,4 @@
-"""One-call workflow: counts -> five contrasts -> expression models."""
+"""One-call workflow: counts -> six contrasts -> expression models."""
 
 from __future__ import annotations
 
@@ -7,9 +7,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Sequence, Union
 
+import numpy as np
 import pandas as pd
 
-from .classify import classify_responses, primed_asymmetry, summarize_classification
+from .classify import DEFAULT_PRESET, classify_responses, primed_asymmetry, summarize_classification
 from .contrasts import ContrastSet, run_contrasts, write_contrasts
 
 __all__ = ["AltiroResult", "format_asymmetry", "run_altiro", "save_plots"]
@@ -77,10 +78,20 @@ class AltiroResult:
 def format_asymmetry(asymmetry: pd.DataFrame) -> str:
     """One-line description of :func:`~altiro.primed_asymmetry` (same wording as the R package)."""
     a = asymmetry
-    return ("Single-group responses ending primed: "
-            f"{a['responding_group'].iloc[0]}-only {100 * a['fraction_primed'].iloc[0]:.1f}%, "
-            f"{a['responding_group'].iloc[1]}-only {100 * a['fraction_primed'].iloc[1]:.1f}% "
-            f"(Fisher p = {a['fisher_pvalue'].iloc[0]:.3g})")
+
+    def pct(x):
+        return "NA" if pd.isna(x) else f"{100 * x:.1f}%"
+
+    line = ("Single-group responses ending primed (descriptive): "
+            f"{a['responding_group'].iloc[0]}-only {pct(a['fraction_primed'].iloc[0])}, "
+            f"{a['responding_group'].iloc[1]}-only {pct(a['fraction_primed'].iloc[1])} "
+            f"(Fisher p = {a['fisher_pvalue'].iloc[0]:.3g}")
+    if "cmh_pvalue" in a.columns and not pd.isna(a["cmh_pvalue"].iloc[0]):
+        orr = a["mh_odds_ratio"].iloc[0]
+        orr = ("Inf" if orr > 0 else "-Inf") if np.isinf(orr) else f"{orr:.3g}"  # same text as R
+        line += (f"; stratified by response size and expression, MH odds ratio = "
+                 f"{orr}, CMH p = {a['cmh_pvalue'].iloc[0]:.3g}")
+    return line + ")"
 
 
 def save_plots(
@@ -135,7 +146,7 @@ def run_altiro(
     group_b: str,
     control: str,
     stress: str,
-    preset: str = "lenient",
+    preset: str = DEFAULT_PRESET,
     min_total_count: float = 10,
     alpha: float = 0.05,
     filter_alpha: Optional[float] = None,

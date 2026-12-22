@@ -39,15 +39,23 @@ test_that("merge and length normalisation", {
   m <- merge_ortholog_counts(ca, cb, orth)
   expect_equal(dim(m), c(2L, 4L))
   expect_equal(m["o1", "b_s1"], 60L)
-  m2 <- merge_ortholog_counts(ca, cb, orth, lengths_a = c(a1 = 2000, a2 = 500), lengths_b = c(b1 = 1000, b2 = 4000),
-                              length_normalize = TRUE)
+  expect_warning(m2 <- merge_ortholog_counts(ca, cb, orth, lengths_a = c(a1 = 2000, a2 = 500),
+                                             lengths_b = c(b1 = 1000, b2 = 4000), length_normalize = TRUE),
+                 "deprecated")
   expect_equal(unname(m2[, "a_c1"]), c(50L, 20L))
   expect_equal(m2["o2", "b_c1"], 1L)
   # normalized values stay integer counts (rounded), as DESeq2 requires
   expect_true(is.integer(m2))
-  m3 <- merge_ortholog_counts(ca, cb, orth, lengths_a = c(a1 = 3000, a2 = 700),
-                              lengths_b = c(b1 = 1300, b2 = 4100), length_normalize = TRUE)
+  m3 <- suppressWarnings(merge_ortholog_counts(ca, cb, orth, lengths_a = c(a1 = 3000, a2 = 700),
+                                               lengths_b = c(b1 = 1300, b2 = 4100), length_normalize = TRUE))
   expect_true(is.integer(m3))
   orth2 <- data.frame(ortholog_id = c("o1", "o2"), gene_a = c("a1", "a2"), gene_b = c("b1", "b1"))
   expect_error(merge_ortholog_counts(ca, cb, orth2))
+})
+
+test_that("ortholog_lengths follows the merged rows", {
+  orth <- data.frame(ortholog_id = c("o1", "o2"), gene_a = c("a1", "a2"), gene_b = c("b1", "b2"))
+  L <- ortholog_lengths(orth, c(a1 = 2000, a2 = 500), c(b1 = 1000, b2 = 4000))
+  expect_equal(rownames(L), c("o1", "o2"))
+  expect_equal(unlist(L["o2", ]), c(length_a = 500, length_b = 4000))
 })

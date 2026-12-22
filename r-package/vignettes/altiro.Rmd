@@ -22,9 +22,13 @@ want to know how the two groups respond:
   group responds, and its stressed level equals the
   constitutive (control) level of the other group, which is therefore *primed*;
 * **shared**: both groups respond in the same direction;
-* **unique**: only one group responds, and it does not reach the other's level;
+* **unique**: only one group responds, and it goes beyond the other's control level;
 * **opposite**: both respond, in opposite directions;
 * **no response**: neither responds (with or without a basal difference).
+
+By default (`preset = "evidence"`) each of these calls needs positive
+statistical evidence; a response in one group that the data cannot place is
+reported as **unresolved**.
 
 Group **A** is the reference (e.g. the sensitive species) and group **B** the
 comparison (e.g. the tolerant species). The case numbers follow
@@ -37,8 +41,9 @@ model_definitions(c("sensitive", "tolerant"))[, c("label", "primed_group", "desc
 
 ## From counts in one call
 
-`altiro()` fits DESeq2 once with a four-level factor, extracts the five
-contrasts and classifies every feature. Here we simulate a small data set with
+`altiro()` fits DESeq2 once with a four-level factor, extracts six
+contrasts (five between pairs of cells and the group-by-treatment interaction)
+and classifies every feature. Here we simulate a small data set with
 known answers.
 
 ```{r simulate}
@@ -67,8 +72,8 @@ res
 ```
 
 `res$classification` has one row per feature with the label, a readable
-description, flags, and the log2 fold change and adjusted p-value of each
-contrast. `save_altiro(res, "results")` writes everything to disk.
+description, flags, the statistics of each contrast and the stage-wise
+q-values of the primed and unique calls. `save_altiro(res, "results")` writes everything to disk.
 
 ```{r peek}
 head(res$classification[, c("label", "primed_group", "description", "flags")], 3)
@@ -89,11 +94,13 @@ plot_model_patterns(res$classification, condition_labels = c("Ctrl", "Salt"),
 
 ## From existing contrast tables
 
-If you already have the five contrasts (from DESeq2, edgeR, limma...), give
-them to `classify_responses()`. Each table needs `log2FoldChange` and `padj`
-(and `lfcSE` for equivalence tests), with feature ids as row names or in the
-first column. To re-classify the files written by the script of the original
-publication:
+If you already have the contrasts (from DESeq2, edgeR, limma...), give them to
+`classify_responses()`. The default preset needs the six contrasts of
+`contrast_keys(TRUE)`, each with `log2FoldChange`, `pvalue` and `padj`, and
+`lfcSE` in the two crossed contrasts. The published presets need only the
+first five, with `log2FoldChange` and `padj`. Feature ids go in the row names
+or the first column. To re-classify the files written by the script of the
+original publication (five contrasts, so `preset = "lenient"`):
 
 ```{r published-files, eval = FALSE}
 paths <- list(a_response            = "Sly.drought_Sly.control.csv",
@@ -101,13 +108,14 @@ paths <- list(a_response            = "Sly.drought_Sly.control.csv",
               basal                 = "Spenn.control_Sly.control.csv",
               b_stress_vs_a_control = "Spenn.drought_Sly.control.csv",
               a_stress_vs_b_control = "Sly.drought_Spenn.control.csv")
-cls <- classify_responses(read_contrasts(paths, id_col = "Row.names"),
+cls <- classify_responses(read_contrasts(paths, id_col = "Row.names"), preset = "lenient",
                           group_names = c("S. lycopersicum", "S. pennellii"))
 summarize_classification(cls)
 ```
 
 With edgeR, fit one model with a four-level factor and keep all genes in each
-table (`n = Inf, sort.by = "none"`); edgeR names the columns `logFC` and `FDR`:
+table (`n = Inf, sort.by = "none"`); edgeR names the columns `logFC`, `PValue`
+and `FDR` and reports no standard errors, so use a published preset:
 
 ```{r edger, eval = FALSE}
 library(edgeR)
@@ -123,22 +131,23 @@ con <- makeContrasts(a_response = PL12_Salt - PL12_Control,
                      basal = IL22_Control - PL12_Control,
                      b_stress_vs_a_control = IL22_Salt - PL12_Control,
                      a_stress_vs_b_control = PL12_Salt - IL22_Control,
+                     interaction = (IL22_Salt - IL22_Control) - (PL12_Salt - PL12_Control),
                      levels = design)
 tabs <- lapply(colnames(con), function(k) {
   tt <- topTags(glmQLFTest(fit, contrast = con[, k]), n = Inf, sort.by = "none")$table
-  data.frame(log2FoldChange = tt$logFC, padj = tt$FDR, row.names = rownames(tt))
+  data.frame(log2FoldChange = tt$logFC, pvalue = tt$PValue, padj = tt$FDR, row.names = rownames(tt))
 })
 names(tabs) <- colnames(con)
-cls <- classify_responses(tabs, group_names = c("PL12", "IL22"))
+cls <- classify_responses(tabs, preset = "lenient", group_names = c("PL12", "IL22"))
 ```
 
 The user manual also shows the limma-voom version, which provides the standard
-errors needed by the equivalence option.
+errors needed by the default preset.
 
 The package ships a small example set of contrast tables:
 
 ```{r fixture}
-keys <- names(contrast_keys())
+keys <- names(contrast_keys(include_interaction = TRUE))
 paths <- setNames(lapply(keys, function(k)
   system.file("extdata", paste0("contrast_", k, ".tsv"), package = "altiro")), keys)
 tabs <- read_contrasts(paths)
@@ -148,37 +157,50 @@ summarize_classification(cls)
 
 ## Presets and options
 
-The default `preset = "lenient"` reproduces the published classification rules exactly.
-Its rules have known limitations, so three options can be changed:
+The default `preset = "evidence"` asks for positive evidence for each part of a
+call. A response in one group only needs a significant interaction contrast; a
+primed call also needs a significant basal difference in the right direction
+and an equivalence test (TOST, margin 1 log2 unit) showing that the responding
+group under stress is within twofold of the other group's control; a unique
+call needs that crossed contrast to differ. Errors are controlled stage-wise,
+as in stageR: a screening test per feature, then Holm's method within the
+feature. `preset = "lenient"` reproduces the published rules exactly, and
+`"strict"` adds a basal requirement to them.
 
-| option | lenient | strict | effect |
+| option | evidence | lenient | strict |
 |---|---|---|---|
-| `na_action` | `"not_de"` | `"unclassified"` | a missing `padj` is no longer read as "no difference" |
-| `require_basal_difference` | `FALSE` | `TRUE` | primed calls need a significant basal difference in the right direction |
-| `equivalence_margin` | `NULL` | `NULL` | if set, "same level" must be shown by a TOST equivalence test |
+| `rules` | `"joint"` | `"marginal"` | `"marginal"` |
+| `multiplicity` | `"stagewise"` | - | - |
+| `na_action` | `"unclassified"` | `"not_de"` | `"unclassified"` |
+| `require_basal_difference` | `TRUE` | `FALSE` | `TRUE` |
+| `equivalence_margin` | `1` | `NULL` | `NULL` |
 
 ```{r presets}
+lv <- c("primed", "unique", "unresolved", "unclassified")
 cmp <- data.frame(
-  lenient = table(factor(classify_responses(tabs)$model, levels = c("primed", "unique", "unresolved", "unclassified"))),
-  strict = table(factor(classify_responses(tabs, preset = "strict")$model, levels = c("primed", "unique", "unresolved", "unclassified"))),
-  equivalence = table(factor(classify_responses(tabs, equivalence_margin = 0.5)$model, levels = c("primed", "unique", "unresolved", "unclassified")))
+  evidence = as.vector(table(factor(classify_responses(tabs)$model, levels = lv))),
+  lenient = as.vector(table(factor(classify_responses(tabs, preset = "lenient")$model, levels = lv))),
+  strict = as.vector(table(factor(classify_responses(tabs, preset = "strict")$model, levels = lv))),
+  row.names = lv
 )
-cmp[, c(1, 2, 4, 6)]
+cmp
 ```
 
 Why it matters: under the lenient rules a gene is "primed" when the
 responding group's stressed level is *not significantly different* from the
 other group's control level. Absence of a significant difference is not
 evidence of equality, and any false-positive response in one group whose basal
-level does not differ from the other group lands in the primed class.
-Use `preset = "strict"` (or an equivalence margin) when the claim of
-pre-adaptation matters.
+level does not differ from the other group lands in the primed class. The
+`flags` column of an `unresolved` feature says which piece of evidence is
+missing.
 
 ## Is one group more primed than the other?
 
 A larger raw number of primed genes in one direction can simply reflect
 more responsive genes in that group. `primed_asymmetry()` compares the
-*fraction* of single-group responses that end in a primed state:
+*fraction* of single-group responses that end in a primed state, with Fisher's
+test and with a Cochran-Mantel-Haenszel test stratified by response size and
+mean expression. Treat both as descriptive:
 
 ```{r asym}
 primed_asymmetry(res$classification)
@@ -200,9 +222,19 @@ res <- altiro(counts, samples, group_col = "species", condition_col = "treatment
 ```
 
 Each species should be quantified against its own reference. Expression is then
-compared between orthologs; differences in transcript length, mappability and
-annotation between the two references can create apparent basal differences,
-which is why the original publication applied a length correction. It is
-available as `merge_ortholog_counts(..., lengths_a = , lengths_b = , length_normalize = TRUE)`:
-counts are divided by gene length in kb and rounded, so the matrix stays integer.
-Use it to replicate that analysis or as a sensitivity check, not by default.
+compared between orthologs; differences in transcript length between the two
+references create apparent basal differences. Give the lengths to the model,
+where they act as normalization factors (as with `tximport`) and the counts
+keep their distribution:
+
+```{r lengths, eval = FALSE}
+L <- ortholog_lengths(orth, lengths_a, lengths_b)   # named vectors, bp
+res <- altiro(counts, samples, group_col = "species", condition_col = "treatment",
+              group_a = "S_lycopersicum", group_b = "S_pennellii",
+              control = "control", stress = "drought", lengths = L)
+```
+
+The correction of the original publication,
+`merge_ortholog_counts(..., length_normalize = TRUE)` (counts divided by length
+and rounded), is deprecated: it changes the count distribution that DESeq2
+models. Mappability and annotation differences are not corrected by either.

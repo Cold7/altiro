@@ -27,17 +27,19 @@ def main():
     print("\nPrimed-state asymmetry among single-group responders:")
     print(res.asymmetry.to_string(index=False))
 
-    strict = alt.classify_responses(res.contrasts, preset="strict", group_names=("CisS", "CisR"))
-    print("\nPrimed genes, lenient vs strict preset:",
-          int((res.classification.model == "primed").sum()), "->",
-          int((strict.model == "primed").sum()))
+    names = ("CisS", "CisR")
+    lenient = alt.classify_responses(res.contrasts, preset="lenient", group_names=names)
+    strict = alt.classify_responses(res.contrasts, preset="strict", group_names=names)
+    print("\nPrimed genes, evidence (default) / lenient / strict:",
+          int((res.classification.model == "primed").sum()), "/",
+          int((lenient.model == "primed").sum()), "/", int((strict.model == "primed").sum()))
 
     # Genes the resistant cells express constitutively at the brequinar-induced level of the sensitive cells
-    sr3 = strict.query("label == 'primed_3'")
+    sr3 = res.classification.query("label == 'primed_3'")
     top = sr3.sort_values("a_response_log2FoldChange", ascending=False).head(20)
-    print("\nTop primed_3 genes (strict preset):")
-    print(top[["a_response_log2FoldChange", "basal_log2FoldChange"]].round(2).to_string())
-    top.to_csv(out / "top_primed_3_strict.tsv", sep="\t")
+    print("\nTop primed_3 genes (evidence preset):")
+    print(top[["a_response_log2FoldChange", "basal_log2FoldChange", "q_primed"]].round(3).to_string())
+    top.to_csv(out / "top_primed_3.tsv", sep="\t")
 
     print(f"\nResults in {out}/")
 

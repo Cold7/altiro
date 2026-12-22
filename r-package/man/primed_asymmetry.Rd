@@ -2,21 +2,34 @@
 % Please edit documentation in R/classify.R
 \name{primed_asymmetry}
 \alias{primed_asymmetry}
-\title{Test whether primed states are more frequent in one direction}
+\title{Compare how often single-group responses end in a primed state}
 \usage{
-primed_asymmetry(classification)
+primed_asymmetry(classification, n_bins = 4L)
 }
 \arguments{
 \item{classification}{Output of \code{\link[=classify_responses]{classify_responses()}}.}
+
+\item{n_bins}{Number of bins per stratifying variable.}
 }
 \value{
 A data frame with one row per responding group, the counts,
-\code{fraction_primed}, the sample \code{odds_ratio} and \code{fisher_pvalue}.
+\code{fraction_primed}, the sample \code{odds_ratio}, \code{fisher_pvalue}, the
+Mantel-Haenszel common odds ratio \code{mh_odds_ratio}, \code{cmh_pvalue} and the
+number of informative strata \code{n_strata}.
 }
 \description{
-Among features that respond to stress in only one group, compares the
-fraction that reaches the other group's control level (primed) for
-A-only and B-only responders with Fisher's exact test. A larger raw count of
-primed genes in one direction can simply reflect more responsive genes
-in that group; this comparison conditions on it.
+Among features called primed or unique (responses of one group only),
+compares the fraction that reaches the other group's control level for
+A-only and B-only responders with Fisher's exact test.
+}
+\details{
+This raw comparison is descriptive: the primed fraction of a group depends
+on how strongly and how precisely its responses are measured, so a group
+with stronger responses or more expressed genes can show more primed calls
+without any biological asymmetry. A stratified comparison is therefore also
+reported: features are grouped into \code{n_bins} equal-frequency bins of the
+absolute log2 fold change of the responding group and, when \code{baseMean} is
+available, \code{n_bins} bins of mean expression, and the two responding groups
+are compared within strata with the Cochran-Mantel-Haenszel test
+(\code{\link[stats:mantelhaen.test]{stats::mantelhaen.test()}}, with continuity correction).
 }

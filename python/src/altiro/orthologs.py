@@ -158,12 +158,18 @@ def merge_ortholog_counts(
         Transcript/gene lengths in base pairs, indexed by gene id. Required when
         ``length_normalize`` is True.
     length_normalize:
-        Apply the length correction used in the original publication,
-        ``Q = round(E / L_kb)``, to each species before merging. Values are
-        rounded, so the merged matrix stays integer (as DESeq2 requires). This puts
-        orthologs of different lengths on a comparable scale but changes the
-        count distribution assumed by DESeq2; keep it False unless you want to
-        replicate that analysis.
+        Deprecated since 0.7.0. Applies the length correction used in the
+        original publication, ``Q = round(E / L_kb)``, to each species before
+        merging. Dividing counts by length changes their mean-variance relation,
+        so the negative-binomial model of DESeq2 no longer holds and the
+        basal and crossed contrasts lose their error control. Keep it False and
+        correct for length inside the model instead: the R package does this
+        with ``run_contrasts(..., lengths=)`` (gene-length offsets through
+        DESeq2's normalization factors, as tximport does). PyDESeq2 has no
+        such offsets, so for two species in Python compute the contrasts in R
+        (or with another tool that models length) and classify them with
+        :func:`~altiro.read_contrasts`. :func:`ortholog_lengths` returns the
+        length table that R needs.
 
     Returns
     -------
@@ -185,6 +191,11 @@ def merge_ortholog_counts(
     a = counts_a.loc[orth[gene_a_col]].astype(float)
     b = counts_b.loc[orth[gene_b_col]].astype(float)
     if length_normalize:
+        import warnings
+
+        warnings.warn("length_normalize=True (round(E/L)) is deprecated and will be removed: it distorts the "
+                      "count model. Model length as an offset instead (R: run_contrasts(lengths=)); "
+                      "see the documentation of merge_ortholog_counts.", FutureWarning, stacklevel=2)
         if lengths_a is None or lengths_b is None:
             raise ValueError("length_normalize=True requires lengths_a and lengths_b")
         la = pd.Series(lengths_a).reindex(orth[gene_a_col]).to_numpy(dtype=float) / 1000.0
@@ -200,3 +211,30 @@ def merge_ortholog_counts(
     if np.allclose(merged.to_numpy(), np.round(merged.to_numpy())):
         merged = merged.round().astype(np.int64)
     return merged
+
+
+def ortholog_lengths(
+    orthologs: pd.DataFrame,
+    lengths_a: pd.Series,
+    lengths_b: pd.Series,
+    *,
+    gene_a_col: str = "gene_a",
+    gene_b_col: str = "gene_b",
+    id_col: Optional[str] = "ortholog_id",
+) -> pd.DataFrame:
+    """Lengths of each ortholog in the two species, in the row order of :func:`merge_ortholog_counts`.
+
+    Returns a DataFrame indexed by feature with columns ``length_a`` and
+    ``length_b`` (base pairs). Written to a file, it is the ``lengths``
+    argument of the R function ``run_contrasts`` for two species.
+    """
+    orth = orthologs[[c for c in (id_col, gene_a_col, gene_b_col) if c]].copy()
+    rows = orth[id_col].astype(str).to_numpy() if id_col else (orth[gene_a_col] + "|" + orth[gene_b_col]).to_numpy()
+    out = pd.DataFrame(
+        {
+            "length_a": pd.Series(lengths_a).reindex(orth[gene_a_col]).to_numpy(dtype=float),
+            "length_b": pd.Series(lengths_b).reindex(orth[gene_b_col]).to_numpy(dtype=float),
+        },
+        index=pd.Index(rows, name="feature"),
+    )
+    return out

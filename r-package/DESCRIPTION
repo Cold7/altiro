@@ -1,19 +1,23 @@
 Package: altiro
 Type: Package
 Title: Analysis of Latent Transcriptional Induction and Response Outcomes
-Version: 0.6.5
+Version: 0.7.0
 Authors@R:
     person(given = "J. Sebastián", family = "Contreras-Riquelme",
            email = "contrerasriquelme.sebastian@gmail.com", role = c("aut", "cre", "cph"))
 Description: ALTIRO classifies orthologs (between species) or genes (within a species)
     into primed, shared, unique, opposite and no-response expression models
-    from five differential-expression contrasts between two groups (species,
+    from six differential-expression contrasts between two groups (species,
     genotypes or cell lines) measured under control and stress conditions. The
-    default rules reproduce the classification rules of Contreras-Riquelme et al. (2025)
-    <doi:10.1371/journal.pone.0324724>; optional rules treat missing statistics
-    explicitly, require a basal difference for primed calls, or replace
-    "not significantly different" by a formal equivalence test. Includes helpers
-    for reciprocal best BLAST hits and ortholog-level count matrices.
+    default rules require positive evidence for each part of a call: a
+    group-specific response needs a significant group-by-treatment interaction,
+    and equal expression levels are shown with an equivalence test, with
+    stage-wise control of the false discovery rate (Van den Berge et al. 2017
+    <doi:10.1186/s13059-017-1277-0>). The 'lenient' preset reproduces the
+    classification rules of Contreras-Riquelme et al. (2025)
+    <doi:10.1371/journal.pone.0324724>. Includes helpers for reciprocal best
+    BLAST hits, ortholog-level count matrices and gene-length offsets for
+    cross-species designs.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Language: en-US

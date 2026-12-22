@@ -31,10 +31,13 @@ B. Sample names must be unique across both.}
 \item{lengths_a, lengths_b}{Named numeric vectors of lengths (bp). Required
 when \code{length_normalize = TRUE}.}
 
-\item{length_normalize}{Apply \code{Q = round(E / L_kb)} per species, as in the
-original publication. Values are rounded, so the matrix stays integer.
-This changes the count distribution assumed by DESeq2; keep \code{FALSE}
-unless replicating that analysis.}
+\item{length_normalize}{Deprecated since 0.7.0. Applies \code{Q = round(E / L_kb)}
+per species, as in the original publication. Dividing counts by length
+changes their mean-variance relation, so the negative-binomial model of
+DESeq2 no longer holds and the basal and crossed contrasts lose their
+error control. Keep \code{FALSE} and give the lengths to \code{\link[=run_contrasts]{run_contrasts()}}
+(\code{lengths = ortholog_lengths(...)}), which models them as normalization
+factors.}
 }
 \value{
 A count matrix (orthologs x samples of A followed by B).

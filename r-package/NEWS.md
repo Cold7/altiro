@@ -1,3 +1,35 @@
+# altiro 0.7.0
+
+* **New default preset `evidence`.** Every part of a call now needs positive evidence. A response
+  specific to one group needs a significant group-by-treatment interaction; a primed call also
+  needs a significant basal difference in the direction implied by the case and equivalence
+  (two one-sided tests, margin `equivalence_margin = 1`, twofold) between the responding group under
+  stress and the other group's control; a unique call needs that crossed contrast to differ.
+  Single-group responses without that evidence are `unresolved`, with a flag naming what is
+  missing (`interaction_not_significant`, `basal_difference_not_supported`,
+  `levels_neither_different_nor_equivalent`). The published rules stay available unchanged as
+  `preset = "lenient"` (and `"strict"`); pass it explicitly to reproduce earlier results.
+* Error control of the new rules is stage-wise (`multiplicity = "stagewise"`, after stageR,
+  Van den Berge et al. 2017): a screening stage on the Simes combination of the two response
+  p-values, then Holm's method within each feature at `alpha * R / G`. `multiplicity = "joint_bh"`
+  (intersection-union tests adjusted with Benjamini-Hochberg) is the conservative alternative.
+  The rules use raw p-values, so independent filtering no longer leaves features unclassified.
+* `run_contrasts()` returns a sixth contrast, `interaction`, (B stress - B control) - (A stress - A
+  control), from the same `~ cell` fit. `read_contrasts()` gains `pvalue_col` and reads an optional
+  interaction table; the command line gains `classify --interaction` and `--pvalue-col`.
+* The classification table gains `baseMean`, `<key>_pvalue`, `screen_padj`, `q_primed` and
+  `q_unique`; with the `evidence` preset it carries `n_tested`, `n_screened` and
+  `confirmation_alpha` as attributes.
+* `primed_asymmetry()` adds a Cochran-Mantel-Haenszel test stratified by response size and mean
+  expression (`mh_odds_ratio`, `cmh_pvalue`, `n_strata`), and both tests are described as
+  descriptive.
+* Cross-species designs: R `run_contrasts()` and `altiro()` gain `lengths`, which enter DESeq2 as
+  normalization factors (`normMatrix`, as tximport does). New `ortholog_lengths()` (R and Python).
+  `merge_ortholog_counts(length_normalize = TRUE)` (`round(E / L)`) is deprecated and warns.
+* Model descriptions of `no_response` and `unresolved` are reworded ("No response detected";
+  "evidence insufficient to call it primed or unique").
+* A zero fold change no longer counts as a response under the `evidence` rules.
+
 # altiro 0.6.5
 
 * Documented the source and terms of use of the bundled example data

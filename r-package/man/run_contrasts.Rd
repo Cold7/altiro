@@ -2,7 +2,7 @@
 % Please edit documentation in R/contrasts.R
 \name{run_contrasts}
 \alias{run_contrasts}
-\title{Run DESeq2 and extract the five contrasts}
+\title{Run DESeq2 and extract the six contrasts}
 \usage{
 run_contrasts(
   counts,
@@ -19,7 +19,8 @@ run_contrasts(
   cooks_filter = TRUE,
   independent_filter = TRUE,
   round_counts = FALSE,
-  quiet = TRUE
+  quiet = TRUE,
+  lengths = NULL
 )
 }
 \arguments{
@@ -49,14 +50,28 @@ classified with 0.05.}
 \item{round_counts}{Round non-integer input (e.g. estimated counts).}
 
 \item{quiet}{Silence DESeq2 messages.}
+
+\item{lengths}{Optional feature lengths for cross-species designs: a data
+frame or matrix with row names = feature ids and two columns, the length
+of each ortholog in group A and in group B (as written by
+\code{ortholog_lengths()}), or a matrix with one column per sample.}
 }
 \value{
 An object of class \code{contrast_set}: a list with \code{tables} (named list
-of five data frames), \code{normalized_counts}, \code{design}, \code{group_names} and
+of six data frames), \code{normalized_counts}, \code{design}, \code{group_names} and
 \code{info}.
 }
 \description{
 Fits one DESeq2 model with a four-level factor (\code{~ cell}) over all samples,
 as in the original publication, and extracts the contrasts listed in
-\code{\link[=contrast_keys]{contrast_keys()}}.
+\code{\link[=contrast_keys]{contrast_keys()}}: five Wald tests between pairs of cells and the
+group-by-treatment interaction, \verb{(B stress - B control) - (A stress - A control)}, a Wald test of the corresponding combination of coefficients.
+}
+\details{
+For two species, give \code{lengths} instead of dividing counts by length: the
+lengths enter the model as gene- and sample-specific normalization factors
+(\code{DESeq2::estimateSizeFactors(normMatrix = )}, as \code{tximport} does for
+average transcript lengths), so the counts keep their negative-binomial
+distribution and the basal and crossed contrasts compare length-corrected
+expression.
 }

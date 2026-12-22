@@ -14,7 +14,7 @@ test_that("plot_model_patterns accepts custom condition labels and title", {
 })
 
 test_that("save_plots writes the figures", {
-  keys <- names(contrast_keys())
+  keys <- names(contrast_keys(include_interaction = TRUE))
   paths <- setNames(lapply(keys, function(k) system.file("extdata", paste0("contrast_", k, ".tsv"),
                                                            package = "altiro")), keys)
   cls <- classify_responses(read_contrasts(paths))

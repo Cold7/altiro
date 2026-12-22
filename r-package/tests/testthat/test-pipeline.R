@@ -38,6 +38,10 @@ test_that("the pipeline recovers simulated models", {
   save_altiro(res, out, condition_labels = c("Ctrl", "Salt"))
   expect_true(file.exists(file.path(out, "classification.tsv")))
   expect_true(file.exists(file.path(out, "contrasts", "contrast_basal.tsv")))
+  expect_true(file.exists(file.path(out, "contrasts", "contrast_interaction.tsv")))
+  tabs <- res$contrasts$tables
+  d <- tabs$b_response$log2FoldChange - tabs$a_response$log2FoldChange
+  expect_lt(stats::median(abs(tabs$interaction$log2FoldChange - d), na.rm = TRUE), 1e-6)
   for (f in c("model_patterns.png", "model_patterns.pdf", "model_summary.png", "model_summary.pdf")) {
     expect_gt(file.size(file.path(out, f)), 1000)
   }
@@ -50,4 +54,22 @@ test_that("the pipeline recovers simulated models", {
   out2 <- tempfile()
   save_altiro(res, out2, plots = FALSE)
   expect_false(file.exists(file.path(out2, "model_patterns.png")))
+})
+
+test_that("gene lengths enter the model as normalization factors", {
+  skip_if_not_installed("DESeq2")
+  s <- simulate_counts()
+  set.seed(2)
+  r <- sample(c(0.5, 1, 2), nrow(s$counts), replace = TRUE)
+  L <- data.frame(length_a = 1000, length_b = 1000 * r, row.names = rownames(s$counts))
+  base <- suppressWarnings(run_contrasts(s$counts, s$meta, "line", "treatment", "sens", "tol", "ctrl", "salt"))
+  off <- suppressWarnings(suppressMessages(run_contrasts(s$counts, s$meta, "line", "treatment", "sens", "tol",
+                                                         "ctrl", "salt", lengths = L)))
+  ids <- rownames(off$tables$basal)
+  shift <- off$tables$basal$log2FoldChange - base$tables$basal[ids, "log2FoldChange"]
+  med <- tapply(shift, log2(r[match(ids, rownames(s$counts))]), stats::median, na.rm = TRUE)
+  expect_equal(as.numeric(med[c("-1", "1")] - med[["0"]]), c(1, -1), tolerance = 0.05)
+  expect_true(off$info$length_offsets)
+  expect_error(run_contrasts(s$counts, s$meta, "line", "treatment", "sens", "tol", "ctrl", "salt",
+                             lengths = L[-1, ]), "lacks")
 })

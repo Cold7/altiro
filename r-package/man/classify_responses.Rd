@@ -6,7 +6,7 @@
 \usage{
 classify_responses(
   contrasts,
-  preset = c("lenient", "strict", "paper"),
+  preset = c("evidence", "lenient", "strict", "paper"),
   group_names = c("A", "B"),
   options = NULL,
   keep_statistics = TRUE,
@@ -15,20 +15,25 @@ classify_responses(
 )
 }
 \arguments{
-\item{contrasts}{A \code{contrast_set} from \code{\link[=run_contrasts]{run_contrasts()}}, a named list with
-the five data frames listed in \code{\link[=contrast_keys]{contrast_keys()}} (feature ids as row
-names; columns \code{log2FoldChange}, \code{padj} and, for equivalence tests,
-\code{lfcSE}), or one wide data frame with columns \verb{<key>_log2FoldChange},
-\verb{<key>_padj}, ...}
+\item{contrasts}{A \code{contrast_set} from \code{\link[=run_contrasts]{run_contrasts()}}, a named list of
+data frames named as in \code{\link[=contrast_keys]{contrast_keys()}} (feature ids as row names;
+columns \code{log2FoldChange} and \code{padj}; the \code{"evidence"} preset also needs
+\code{pvalue}, \code{lfcSE} and the \code{interaction} contrast), or one wide data
+frame with columns \verb{<key>_log2FoldChange}, \verb{<key>_padj}, ...}
 
-\item{preset}{\code{"lenient"} (default) or \code{"strict"}; see \code{\link[=classification_options]{classification_options()}}.}
+\item{preset}{\code{"evidence"} (default), \code{"lenient"} or \code{"strict"}; see
+\code{\link[=classification_options]{classification_options()}}.}
 
 \item{group_names}{Display names for groups A and B.}
 
 \item{options}{An object from \code{\link[=classification_options]{classification_options()}}; overrides
 \code{preset} and \code{...}.}
 
-\item{keep_statistics}{Append \verb{<key>_log2FoldChange} and \verb{<key>_padj}.}
+\item{keep_statistics}{Append \verb{<key>_log2FoldChange}, \verb{<key>_pvalue} and
+\verb{<key>_padj} for every contrast, \code{baseMean} when available and, with the
+\code{"evidence"} preset, \code{screen_padj} (screening stage) and \code{q_primed} /
+\code{q_unique} (stage-wise adjusted p-values of these calls for the group
+the call is about, compared with \code{alpha}).}
 
 \item{label_style}{\code{"primed"} (default) or \code{"stress_ready"}, the name used
 before version 0.5.0 and in the original publication. Only the names in
@@ -41,21 +46,25 @@ the \code{label} and \code{model} columns change; the classification is the same
 A data frame (one row per feature, row names = feature ids) with
 columns \code{feature}, \code{label}, \code{model}, \code{case}, \code{primed_group},
 \code{responding_group}, \code{description}, \code{flags} and, optionally, the
-statistics of each contrast.
+statistics of each contrast. With the \code{"evidence"} preset its attributes
+\code{n_tested}, \code{n_screened} and \code{confirmation_alpha} describe the
+stage-wise procedure.
 }
 \description{
-Applies the classification rules of Contreras-Riquelme et al. (2025) to the five
-contrasts of a 2 x 2 design and assigns each feature (ortholog pair or gene)
-to one model: primed (cases 1-4; called stress-ready in the original
-publication), shared (1-2), unique (1-4),
-opposite (1-2) or no response (1-3). With the default \code{preset = "lenient"}
-the result is identical to the published script, where A =
-\emph{S. lycopersicum} and B = \emph{S. pennellii}.
+Assigns each feature (ortholog pair or gene) of a 2 x 2 design to one
+model: primed (cases 1-4; called stress-ready in the original
+publication), shared (1-2), unique (1-4), opposite (1-2) or no response
+(1-3), or leaves it \code{unresolved} when the data do not support any of them.
+The default \code{preset = "evidence"} requires positive evidence for every part
+of a call (see \code{\link[=classification_options]{classification_options()}}). With \code{preset = "lenient"} the
+result is identical to the script of Contreras-Riquelme et al. (2025),
+where A = \emph{S. lycopersicum} and B = \emph{S. pennellii}.
 }
 \examples{
+keys <- names(contrast_keys(include_interaction = TRUE))
 f <- function(k) system.file("extdata", paste0("contrast_", k, ".tsv"), package = "altiro")
-paths <- setNames(lapply(names(contrast_keys()), f), names(contrast_keys()))
-tabs <- read_contrasts(paths)
+tabs <- read_contrasts(setNames(lapply(keys, f), keys))
 res <- classify_responses(tabs, group_names = c("sensitive", "tolerant"))
 table(res$label)
+table(classify_responses(tabs, preset = "lenient")$label)
 }

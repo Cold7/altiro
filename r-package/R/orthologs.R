@@ -94,10 +94,13 @@ reciprocal_best_hits <- function(blast_ab, blast_ba, max_evalue = NULL, min_bits
 #'   `"<gene_a>|<gene_b>"`.
 #' @param lengths_a,lengths_b Named numeric vectors of lengths (bp). Required
 #'   when `length_normalize = TRUE`.
-#' @param length_normalize Apply `Q = round(E / L_kb)` per species, as in the
-#'   original publication. Values are rounded, so the matrix stays integer.
-#'   This changes the count distribution assumed by DESeq2; keep `FALSE`
-#'   unless replicating that analysis.
+#' @param length_normalize Deprecated since 0.7.0. Applies `Q = round(E / L_kb)`
+#'   per species, as in the original publication. Dividing counts by length
+#'   changes their mean-variance relation, so the negative-binomial model of
+#'   DESeq2 no longer holds and the basal and crossed contrasts lose their
+#'   error control. Keep `FALSE` and give the lengths to [run_contrasts()]
+#'   (`lengths = ortholog_lengths(...)`), which models them as normalization
+#'   factors.
 #' @return A count matrix (orthologs x samples of A followed by B).
 #' @export
 merge_ortholog_counts <- function(counts_a, counts_b, orthologs, gene_a_col = "gene_a", gene_b_col = "gene_b",
@@ -115,6 +118,8 @@ merge_ortholog_counts <- function(counts_a, counts_b, orthologs, gene_a_col = "g
   a <- as.matrix(counts_a[ga, , drop = FALSE]); storage.mode(a) <- "double"
   b <- as.matrix(counts_b[gb, , drop = FALSE]); storage.mode(b) <- "double"
   if (length_normalize) {
+    warning("length_normalize = TRUE (round(E/L)) is deprecated and will be removed: it distorts the count model. ",
+            "Give the lengths to run_contrasts(lengths = ortholog_lengths(...)) instead.", call. = FALSE)
     if (is.null(lengths_a) || is.null(lengths_b)) stop("length_normalize = TRUE requires lengths_a and lengths_b")
     la <- lengths_a[ga] / 1000
     lb <- lengths_b[gb] / 1000
@@ -126,4 +131,24 @@ merge_ortholog_counts <- function(counts_a, counts_b, orthologs, gene_a_col = "g
   rownames(m) <- rid
   if (all(abs(m - round(m)) < 1e-8)) storage.mode(m) <- "integer"
   m
+}
+
+#' Lengths of each ortholog in the two species
+#'
+#' @inheritParams merge_ortholog_counts
+#' @param lengths_a,lengths_b Named numeric vectors of lengths (bp).
+#' @return A data frame with row names = feature ids (as in
+#'   [merge_ortholog_counts()]) and columns `length_a` and `length_b`, ready
+#'   for the `lengths` argument of [run_contrasts()].
+#' @examples
+#' orth <- data.frame(ortholog_id = c("o1", "o2"), gene_a = c("a1", "a2"), gene_b = c("b1", "b2"))
+#' ortholog_lengths(orth, c(a1 = 2000, a2 = 500), c(b1 = 1000, b2 = 4000))
+#' @export
+ortholog_lengths <- function(orthologs, lengths_a, lengths_b, gene_a_col = "gene_a", gene_b_col = "gene_b",
+                             id_col = "ortholog_id") {
+  ga <- as.character(orthologs[[gene_a_col]])
+  gb <- as.character(orthologs[[gene_b_col]])
+  rid <- if (is.null(id_col)) paste(ga, gb, sep = "|") else as.character(orthologs[[id_col]])
+  data.frame(length_a = unname(as.numeric(lengths_a[ga])), length_b = unname(as.numeric(lengths_b[gb])),
+             row.names = rid)
 }

@@ -2,7 +2,8 @@
 
 :func:`run_contrasts` fits one negative-binomial model with PyDESeq2 using a
 four-level factor (``A_control``, ``A_stress``, ``B_control``, ``B_stress``)
-and extracts the five contrasts required by the classifier. This mirrors the
+and extracts the six contrasts used by the classifier: the five of the
+published rules and the group-by-treatment ``interaction``. This mirrors the
 DESeq2 script of the original publication (single ``~ condition`` design over
 all samples, size factors estimated on both groups together).
 
@@ -20,7 +21,7 @@ from typing import Dict, Mapping, Optional, Union
 import numpy as np
 import pandas as pd
 
-from .classify import CONTRAST_KEYS
+from .classify import ALL_CONTRAST_KEYS, CONTRAST_KEYS, INTERACTION_KEY
 
 __all__ = ["ContrastSet", "build_design", "run_contrasts", "read_contrasts", "write_contrasts"]
 
@@ -35,9 +36,29 @@ _CONTRAST_CELLS = {
 }
 
 
+def _interaction_vector(dds) -> np.ndarray:
+    """Contrast vector of (B_stress - B_control) - (A_stress - A_control) for a ``~cell`` fit.
+
+    With ``A_control`` as reference level the coefficients are the intercept
+    and the differences of the other three cells from ``A_control``, so the
+    interaction is ``B_stress - B_control - A_stress``.
+    """
+    cols = list(dds.obsm["design_matrix"].columns)
+    vec = np.zeros(len(cols))
+    weights = {"B_stress": 1.0, "B_control": -1.0, "A_stress": -1.0}
+    for cell, w in weights.items():
+        hits = [i for i, c in enumerate(cols) if c.endswith(cell) or c.endswith(cell + "]")]
+        if len(hits) != 1:
+            raise RuntimeError(f"Cannot find the coefficient of {cell} in the design matrix {cols}")
+        vec[hits[0]] = w
+    if any("A_control" in c for c in cols):
+        raise RuntimeError(f"A_control must be the reference level of the design; got columns {cols}")
+    return vec
+
+
 @dataclass
 class ContrastSet:
-    """Container for the five contrast tables and the normalized counts."""
+    """Container for the contrast tables (five, or six with the interaction) and the normalized counts."""
 
     tables: Dict[str, pd.DataFrame]
     normalized_counts: Optional[pd.DataFrame] = None
@@ -109,7 +130,11 @@ def run_contrasts(
     n_cpus: Optional[int] = None,
     quiet: bool = True,
 ) -> ContrastSet:
-    """Fit PyDESeq2 once and return the five contrasts.
+    """Fit PyDESeq2 once and return the six contrasts.
+
+    The five contrasts between cells are Wald tests of pairs of cells; the
+    ``interaction`` contrast, ``(B stress - B control) - (A stress - A control)``,
+    is a Wald test of the corresponding contrast vector in the same fit.
 
     Parameters
     ----------
@@ -180,6 +205,12 @@ def run_contrasts(
         res = st.results_df.copy()
         res.index.name = "feature"
         tables[key] = res
+    st = DeseqStats(dds, contrast=_interaction_vector(dds), alpha=f_alpha, cooks_filter=cooks_filter,
+                    independent_filter=independent_filter, quiet=quiet, n_cpus=n_cpus)
+    st.summary()
+    res = st.results_df.copy()
+    res.index.name = "feature"
+    tables[INTERACTION_KEY] = res
 
     sf = np.asarray(dds.obs["size_factors"]) if "size_factors" in dds.obs else np.asarray(dds.obsm["size_factors"])
     norm_counts = pd.DataFrame(mat.to_numpy() / sf[np.newaxis, :], index=mat.index, columns=mat.columns)
@@ -201,14 +232,18 @@ def read_contrasts(
     lfc_col: str = "log2FoldChange",
     padj_col: str = "padj",
     se_col: str = "lfcSE",
+    pvalue_col: str = "pvalue",
 ) -> Dict[str, pd.DataFrame]:
-    """Read five contrast tables from delimited files.
+    """Read contrast tables from delimited files.
 
     Parameters
     ----------
     paths:
-        Mapping from contrast key (see :data:`~altiro.CONTRAST_KEYS`) to a
-        file path. For the files written by the original publication script use::
+        Mapping from contrast key (see :data:`~altiro.ALL_CONTRAST_KEYS`) to a
+        file path. The five keys of :data:`~altiro.CONTRAST_KEYS` are
+        required; ``interaction`` is optional but needed by the default
+        ``"evidence"`` preset. For the files written by the original
+        publication script use::
 
             {"a_response": "Sly.drought_Sly.control.csv",
              "b_response": "Spenn.drought_Spenn.control.csv",
@@ -216,17 +251,21 @@ def read_contrasts(
              "b_stress_vs_a_control": "Spenn.drought_Sly.control.csv",
              "a_stress_vs_b_control": "Sly.drought_Spenn.control.csv"}
 
-        with ``id_col="Row.names"``.
+        with ``id_col="Row.names"`` (and ``preset="lenient"`` to classify).
     id_col:
         Column holding the feature identifier. Defaults to the first column.
     sep:
         Field separator; inferred from the extension when omitted.
-    lfc_col, padj_col, se_col:
-        Column names to map onto ``log2FoldChange``, ``padj`` and ``lfcSE``.
+    lfc_col, padj_col, se_col, pvalue_col:
+        Column names to map onto ``log2FoldChange``, ``padj``, ``lfcSE`` and
+        ``pvalue`` (edgeR: ``logFC``, ``FDR``, -, ``PValue``; limma:
+        ``logFC``, ``adj.P.Val``, -, ``P.Value``).
     """
     out = {}
-    for key in CONTRAST_KEYS:
+    for key in ALL_CONTRAST_KEYS:
         if key not in paths:
+            if key == INTERACTION_KEY:
+                continue
             raise KeyError(f"No path given for contrast {key!r}")
         p = Path(paths[key])
         s = sep or ("\t" if p.suffix.lower() in (".tsv", ".txt", ".tab") or p.name.endswith((".tsv.gz", ".txt.gz")) else ",")
@@ -237,7 +276,7 @@ def read_contrasts(
         df = df.set_index(col)
         df.index = df.index.astype(str)
         df.index.name = "feature"
-        df = df.rename(columns={lfc_col: "log2FoldChange", padj_col: "padj", se_col: "lfcSE"})
+        df = df.rename(columns={lfc_col: "log2FoldChange", padj_col: "padj", se_col: "lfcSE", pvalue_col: "pvalue"})
         out[key] = df
     return out
 
@@ -248,7 +287,7 @@ def write_contrasts(contrasts, outdir: Union[str, Path], sep: str = "\t") -> Dic
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     paths = {}
-    for key in CONTRAST_KEYS:
+    for key in [k for k in ALL_CONTRAST_KEYS if k in tables]:
         p = outdir / f"contrast_{key}.tsv"
         tables[key].to_csv(p, sep=sep, index_label="feature")
         paths[key] = p

@@ -5,24 +5,37 @@
 \title{Classification options and presets}
 \usage{
 classification_options(
-  preset = c("lenient", "strict", "paper"),
+  preset = c("evidence", "lenient", "strict", "paper"),
   alpha = NULL,
   min_abs_lfc = NULL,
   na_action = NULL,
   require_basal_difference = NULL,
   equivalence_margin = NULL,
-  sign_digits = NULL
+  sign_digits = NULL,
+  rules = NULL,
+  multiplicity = NULL
 )
 }
 \arguments{
-\item{preset}{\code{"lenient"} (default) reproduces exactly the classification rules of
+\item{preset}{\code{"evidence"} (default since 0.7.0) requires positive evidence
+for every part of a call: a response specific to one group needs a
+significant interaction contrast; a primed call also needs a significant
+basal difference in the implied direction and equivalence (TOST, margin
+\code{equivalence_margin}) between the responding group under stress and the
+other group's control; a unique call needs that crossed contrast to differ.
+Responses that meet neither are \code{unresolved}. It sets \code{rules = "joint"},
+\code{multiplicity = "stagewise"}, \code{equivalence_margin = 1},
+\code{require_basal_difference = TRUE} and \code{na_action = "unclassified"}, and
+needs raw p-values (\code{pvalue}), \code{lfcSE} and the interaction contrast.
+\code{"lenient"} reproduces exactly the classification rules of
 Contreras-Riquelme et al. (2025). \code{"strict"} sets
-\code{na_action = "unclassified"} and \code{require_basal_difference = TRUE}.}
+\code{na_action = "unclassified"} and \code{require_basal_difference = TRUE}.
+\code{"paper"} is the former name of \code{"lenient"}.}
 
 \item{alpha}{Adjusted p-value threshold (default 0.05).}
 
 \item{min_abs_lfc}{Minimum absolute log2 fold change required, in addition
-to \code{alpha}, to call a contrast significant (default 0).}
+to \code{alpha}, to call a response (default 0).}
 
 \item{na_action}{\code{"not_de"}: a missing adjusted p-value counts as not
 differentially expressed (lenient behaviour, as in the published rules). \code{"unclassified"}: features
@@ -31,15 +44,29 @@ with a missing value in any contrast consulted by the rules are labelled
 
 \item{require_basal_difference}{If \code{TRUE}, primed calls also require
 a significant basal difference in the direction implied by the case;
-otherwise the feature is labelled as the corresponding unique response.}
+otherwise (published rules) the feature is labelled as the corresponding
+unique response, and (\code{"evidence"}) it is \code{unresolved}.}
 
-\item{equivalence_margin}{\code{NULL} (default) or a positive number (log2
-units). If set, "same level" must be shown with a two one-sided test
+\item{equivalence_margin}{\code{NULL} or a positive number (log2 units). If set,
+"same level" must be shown with a two one-sided test
 (\code{\link[=equivalence_test]{equivalence_test()}}) on the matching contrast; features neither
 different nor equivalent are labelled \code{unresolved}. Needs \code{lfcSE}.}
 
 \item{sign_digits}{Decimals used to round log2 fold changes before taking
 their sign (the published script used 2).}
+
+\item{rules}{\code{"joint"} (preset \code{"evidence"}) or \code{"marginal"} (the published
+rules, where each contrast is judged separately from its adjusted p-value).}
+
+\item{multiplicity}{Error control of the joint rules. \code{"stagewise"}: a
+screening stage keeps the features that respond in at least one group
+(Simes combination of the two response p-values, Benjamini-Hochberg across
+features at \code{alpha}); a confirmation stage tests each contrast of a kept
+feature with Holm's method within the feature at \code{alpha * R / G} (R kept of
+G tested features), as in stageR (Van den Berge et al. 2017), which
+controls the false discovery rate at the feature level. \code{"joint_bh"}: each
+call is one intersection-union test (largest component p-value) adjusted
+with Benjamini-Hochberg across features; more conservative.}
 }
 \value{
 A list of class \code{altiro_options}.
@@ -48,6 +75,7 @@ A list of class \code{altiro_options}.
 Classification options and presets
 }
 \examples{
+classification_options()
 classification_options("strict")
 classification_options("lenient", equivalence_margin = 0.5)
 }

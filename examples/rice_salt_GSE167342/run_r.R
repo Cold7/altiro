@@ -15,6 +15,8 @@ res
 # tables + figures (model_patterns.png/pdf, model_summary.png/pdf)
 save_altiro(res, "results_r", condition_labels = c("Ctrl", "NaCl"))
 
+lenient <- classify_responses(res$contrasts, preset = "lenient", group_names = c("PL12", "IL22"))
 strict <- classify_responses(res$contrasts, preset = "strict", group_names = c("PL12", "IL22"))
-cat("\nPrimed genes, lenient vs strict preset:",
-    sum(res$classification$model == "primed"), "->", sum(strict$model == "primed"), "\n")
+cat("\nPrimed genes, evidence (default) / lenient / strict:",
+    sum(res$classification$model == "primed"), "/", sum(lenient$model == "primed"), "/",
+    sum(strict$model == "primed"), "\n")

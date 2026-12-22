@@ -7,7 +7,7 @@
 write_contrasts(contrasts, outdir)
 }
 \arguments{
-\item{contrasts}{A \code{contrast_set} or named list of five data frames.}
+\item{contrasts}{A \code{contrast_set} or named list of contrast data frames.}
 
 \item{outdir}{Output directory; files are named \verb{contrast_<key>.tsv}.}
 }

@@ -2,7 +2,7 @@
 % Please edit documentation in R/contrasts.R
 \name{read_contrasts}
 \alias{read_contrasts}
-\title{Read five contrast tables from files}
+\title{Read contrast tables from files}
 \usage{
 read_contrasts(
   paths,
@@ -10,12 +10,16 @@ read_contrasts(
   sep = NULL,
   lfc_col = "log2FoldChange",
   padj_col = "padj",
-  se_col = "lfcSE"
+  se_col = "lfcSE",
+  pvalue_col = "pvalue"
 )
 }
 \arguments{
 \item{paths}{Named list or vector (names from \code{\link[=contrast_keys]{contrast_keys()}}) of file
-paths. For the files written by the original publication script use
+paths. The five keys of the published rules are required; \code{interaction}
+is optional but needed by the default \code{"evidence"} preset. For the files
+written by the original publication script (classify them with
+\code{preset = "lenient"}) use
 \code{list(a_response = "Sly.drought_Sly.control.csv", b_response = "Spenn.drought_Spenn.control.csv", basal = "Spenn.control_Sly.control.csv", b_stress_vs_a_control = "Spenn.drought_Sly.control.csv", a_stress_vs_b_control = "Sly.drought_Spenn.control.csv")} with
 \code{id_col = "Row.names"}.}
 
@@ -23,12 +27,13 @@ paths. For the files written by the original publication script use
 
 \item{sep}{Field separator; inferred from the extension when \code{NULL}.}
 
-\item{lfc_col, padj_col, se_col}{Column names mapped onto \code{log2FoldChange},
-\code{padj} and \code{lfcSE}.}
+\item{lfc_col, padj_col, se_col, pvalue_col}{Column names mapped onto
+\code{log2FoldChange}, \code{padj}, \code{lfcSE} and \code{pvalue} (edgeR: \code{logFC}, \code{FDR}, -,
+\code{PValue}; limma: \code{logFC}, \code{adj.P.Val}, -, \code{P.Value}).}
 }
 \value{
-A named list of five data frames with feature ids as row names.
+A named list of data frames with feature ids as row names.
 }
 \description{
-Read five contrast tables from files
+Read contrast tables from files
 }

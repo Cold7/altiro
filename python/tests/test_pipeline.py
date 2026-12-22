@@ -52,10 +52,17 @@ def test_pipeline_recovers_simulated_models(tmp_path):
     assert (lab.iloc[450:600] == "no_response_1").mean() > 0.9
     text = str(res)
     assert text.startswith("altiro result: A = sens | B = tol")
-    assert "Single-group responses ending primed: sens-only" in text and "(Fisher p = " in text
+    assert "Single-group responses ending primed (descriptive): sens-only" in text and "(Fisher p = " in text
+    # the interaction contrast of the saturated ~cell model is the difference of the two responses
+    tabs = res.contrasts.tables
+    d = tabs["b_response"]["log2FoldChange"] - tabs["a_response"]["log2FoldChange"]
+    ok = tabs["interaction"]["log2FoldChange"].notna() & d.notna()
+    assert np.allclose(tabs["interaction"]["log2FoldChange"][ok], d[ok], atol=1e-3)
+    assert (tabs["interaction"]["lfcSE"][ok] > tabs["a_response"]["lfcSE"][ok]).mean() > 0.95
     assert repr(res) == text
     out = res.save(tmp_path / "res", condition_labels=("Ctrl", "Salt"))
     assert (out / "classification.tsv").exists() and (out / "contrasts" / "contrast_basal.tsv").exists()
+    assert (out / "contrasts" / "contrast_interaction.tsv").exists()
     for f in ("model_patterns.png", "model_patterns.pdf", "model_summary.png", "model_summary.pdf"):
         assert (out / f).stat().st_size > 1000, f
     out2 = res.save(tmp_path / "res2", plots=False)

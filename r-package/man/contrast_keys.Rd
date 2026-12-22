@@ -4,13 +4,16 @@
 \alias{contrast_keys}
 \title{Contrast keys used by the classifier}
 \usage{
-contrast_keys()
+contrast_keys(include_interaction = FALSE)
+}
+\arguments{
+\item{include_interaction}{Also return the \code{interaction} key.}
 }
 \value{
 A named character vector (keys as names, descriptions as values).
 }
 \description{
-The classification rules need five differential-expression contrasts between the
+The classification rules use these differential-expression contrasts between the
 four cells of a 2 x 2 design (groups A and B, conditions control and stress):
 }
 \details{
@@ -20,8 +23,13 @@ four cells of a 2 x 2 design (groups A and B, conditions control and stress):
 \item{basal}{B control vs A control}
 \item{b_stress_vs_a_control}{B stress vs A control}
 \item{a_stress_vs_b_control}{A stress vs B control}
+\item{interaction}{(B stress - B control) - (A stress - A control)}
 }
+
+The first five are those of the published rules (presets \code{"lenient"} and
+\code{"strict"}); the default \code{"evidence"} preset also needs the interaction.
 }
 \examples{
 contrast_keys()
+contrast_keys(include_interaction = TRUE)
 }

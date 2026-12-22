@@ -35,13 +35,13 @@ def test_lenient_preset_matches_published_notebook(tmp_path, seed):
     _write_paper_csvs(tables, tmp_path)
     expected = classify_like_notebook(tmp_path)
     paths = {k: tmp_path / f for k, f in PAPER_FILES.items()}
-    got = classify_responses(read_contrasts(paths, id_col="Row.names"), label_style="stress_ready")
+    got = classify_responses(read_contrasts(paths, id_col="Row.names"), preset="lenient", label_style="stress_ready")
     assert set(expected.index) == set(got.index)
     assert (got.loc[expected.index, "label"] == expected).all()
 
 
 def test_every_model_is_reachable(contrasts):
-    got = classify_responses(contrasts)
+    got = classify_responses(contrasts, preset="lenient")
     labels = set(got["label"])
     assert labels == set(model_definitions()["label"])
 
@@ -51,7 +51,7 @@ def test_single_gene_rules():
         tabs = {}
         for key, (padj, lfc) in zip(CONTRAST_KEYS, (a, b, basal, mb, ma)):
             tabs[key] = pd.DataFrame({"padj": [padj], "log2FoldChange": [lfc]}, index=["g"])
-        return classify_responses(tabs)["label"].iloc[0]
+        return classify_responses(tabs, preset="lenient")["label"].iloc[0]
 
     ns, de = 0.5, 0.001
     assert one((ns, 0.1), (de, 2), (de, -2), (ns, 0.1), (de, 2)) == "primed_1"
@@ -73,15 +73,15 @@ def test_strict_requires_basal_difference():
             "b_stress_vs_a_control": (0.2, 0.5), "a_stress_vs_b_control": (0.4, 0.3)}
     for k, (p, l) in vals.items():
         tabs[k] = pd.DataFrame({"padj": [p], "log2FoldChange": [l]}, index=["g"])
-    assert classify_responses(tabs)["label"].iloc[0] == "primed_3"
+    assert classify_responses(tabs, preset="lenient")["label"].iloc[0] == "primed_3"
     strict = classify_responses(tabs, preset="strict")
     assert strict["label"].iloc[0] == "unique_1"
     assert "basal_difference_not_significant" in strict["flags"].iloc[0]
 
 
 def test_na_handling(contrasts):
-    lenient = classify_responses(contrasts)
-    strict = classify_responses(contrasts, na_action="unclassified")
+    lenient = classify_responses(contrasts, preset="lenient")
+    strict = classify_responses(contrasts, preset="lenient", na_action="unclassified")
     flagged = lenient["flags"].str.contains("na_treated_as_not_de")
     assert flagged.sum() > 0
     assert (strict.loc[flagged, "model"] == "unclassified").all()
@@ -89,8 +89,8 @@ def test_na_handling(contrasts):
 
 
 def test_equivalence_only_moves_primed(contrasts):
-    lenient = classify_responses(contrasts)
-    eq = classify_responses(contrasts, equivalence_margin=0.5)
+    lenient = classify_responses(contrasts, preset="lenient")
+    eq = classify_responses(contrasts, preset="lenient", equivalence_margin=0.5)
     changed = lenient["label"] != eq["label"]
     assert (lenient.loc[changed, "model"] == "primed").all()
     assert (eq.loc[changed, "model"] == "unresolved").all()
@@ -151,16 +151,27 @@ def test_shared_fixture_matches_expected():
     for preset in ("lenient", "strict"):
         got = classify_responses(tables, preset=preset)
         assert (got.loc[expected.index, "label"] == expected[preset]).all()
-    got = classify_responses(tables, equivalence_margin=0.5)
+    got = classify_responses(tables, preset="lenient", equivalence_margin=0.5)
     assert (got.loc[expected.index, "label"] == expected["lenient_equivalence_0.5"]).all()
+    paths["interaction"] = DATA / "contrast_interaction.tsv"
+    tables = read_contrasts(paths)
+    got = classify_responses(tables)
+    assert (got.loc[expected.index, "label"] == expected["evidence"]).all()
+    got = classify_responses(tables, multiplicity="joint_bh")
+    assert (got.loc[expected.index, "label"] == expected["evidence_joint_bh"]).all()
 
 
 def test_format_asymmetry_matches_r_wording():
     from altiro import format_asymmetry
     t = pd.DataFrame({"responding_group": ["PL12", "IL22"], "fraction_primed": [0.7396, 0.6712],
                       "fisher_pvalue": [1.2241e-05, 1.2241e-05]})
-    assert format_asymmetry(t) == ("Single-group responses ending primed: PL12-only 74.0%, "
+    assert format_asymmetry(t) == ("Single-group responses ending primed (descriptive): PL12-only 74.0%, "
                                    "IL22-only 67.1% (Fisher p = 1.22e-05)")
+    t["mh_odds_ratio"] = [1.5, 1.5]
+    t["cmh_pvalue"] = [0.0213, 0.0213]
+    assert format_asymmetry(t) == ("Single-group responses ending primed (descriptive): PL12-only 74.0%, "
+                                   "IL22-only 67.1% (Fisher p = 1.22e-05; stratified by response size and "
+                                   "expression, MH odds ratio = 1.5, CMH p = 0.0213)")
 
 
 def test_label_style_only_renames(contrasts):
@@ -190,7 +201,8 @@ def test_cli_classify_with_edger_column_names(tmp_path):
         t = t.rename(columns={"log2FoldChange": "logFC", "padj": "FDR"})
         t.to_csv(tmp_path / f"{k}.csv")
         args += [f"--{k.replace('_', '-')}", str(tmp_path / f"{k}.csv")]
-    args += ["--lfc-col", "logFC", "--padj-col", "FDR", "--out", str(tmp_path / "out"), "--no-plots"]
+    args += ["--lfc-col", "logFC", "--padj-col", "FDR", "--preset", "lenient", "--out", str(tmp_path / "out"),
+             "--no-plots"]
     assert cli_main(args) == 0
     got = pd.read_csv(tmp_path / "out" / "classification.tsv", sep="\t", index_col=0)["label"]
     expected = pd.read_csv(data / "expected_labels.tsv", sep="\t", index_col=0).iloc[:, 0]

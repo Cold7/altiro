@@ -7,21 +7,23 @@
 \description{
 Classifies orthologs (cross-species) or genes (within species) into
 primed (called stress-ready in the original publication), shared, unique,
-opposite and no-response models from five
+opposite and no-response models from six
 differential-expression contrasts between two groups (species, genotypes,
-cell lines) under control and stress conditions. The default rules
-reproduce the classification rules of Contreras-Riquelme et al. (2025)
-\doi{10.1371/journal.pone.0324724}; optional stricter rules handle missing
-statistics, require a basal difference, or test equivalence explicitly.
+cell lines) under control and stress conditions. The default \code{"evidence"}
+rules require positive evidence for each part of a call (group-by-treatment
+interaction, basal difference, equivalence test) with stage-wise control of
+the false discovery rate; the \code{"lenient"} preset reproduces the
+classification rules of Contreras-Riquelme et al. (2025)
+\doi{10.1371/journal.pone.0324724}.
 }
 \details{
 Main functions:
 \itemize{
 \item \code{\link[=altiro]{altiro()}} - counts to classification in one call.
-\item \code{\link[=run_contrasts]{run_contrasts()}} - DESeq2 fit and the five contrasts.
+\item \code{\link[=run_contrasts]{run_contrasts()}} - DESeq2 fit and the six contrasts.
 \item \code{\link[=classify_responses]{classify_responses()}} - the classification rules.
 \item \code{\link[=summarize_classification]{summarize_classification()}}, \code{\link[=primed_asymmetry]{primed_asymmetry()}} - summaries.
-\item \code{\link[=reciprocal_best_hits]{reciprocal_best_hits()}}, \code{\link[=merge_ortholog_counts]{merge_ortholog_counts()}} - cross-species input.
+\item \code{\link[=reciprocal_best_hits]{reciprocal_best_hits()}}, \code{\link[=merge_ortholog_counts]{merge_ortholog_counts()}}, \code{\link[=ortholog_lengths]{ortholog_lengths()}} - cross-species input.
 \item \code{\link[=plot_model_patterns]{plot_model_patterns()}}, \code{\link[=plot_summary]{plot_summary()}} - figures.
 }
 }

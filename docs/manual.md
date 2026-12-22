@@ -2,13 +2,14 @@
 
 *Analysis of Latent Transcriptional Induction and Response Outcomes* (package `altiro`, formerly `orthoresponse`)
 
-Version 0.6.5 · Python and R
+Version 0.7.0 · Python and R
 
 `altiro` classifies genes (within one species) or ortholog pairs (between
 two species) into **expression response models** in a 2 x 2 design: two
 **groups** (species, genotypes, cultivars, cell lines...) measured under a
-**control** and a **stress** condition. The default rules reproduce exactly the
-classification rules of
+**control** and a **stress** condition. The default `evidence` rules require
+positive statistical evidence for each part of a call (section 6.1). The
+`lenient` preset reproduces exactly the classification rules of
 
 > Contreras-Riquelme JS, Contreras M, Moyano TC, Sjoberg R, Jimenez-Gomez J,
 > Alvarez JM (2025). Desert-adapted tomato *Solanum pennellii* exhibit unique
@@ -81,9 +82,11 @@ publication. *Primed* is used here because the method applies to any treatment
 only to stress in plants. `classify_responses(..., label_style="stress_ready")`
 returns the old names (`stress_ready_1` ... `stress_ready_4`).
 
-Two extra labels exist only with non-default options:
-`unresolved_<case>` (equivalence test inconclusive, see 7.3) and
-`unclassified` (missing statistics, see 7.1).
+Two further labels mark features that cannot be called:
+`unresolved_<case>` (a response in one group only, without the evidence
+needed to call it primed or unique; section 6.1) and `unclassified`
+(missing statistics; sections 6.1 and 7.1). Under the `lenient` preset neither
+occurs.
 
 A **primed** (or *primed*, *pre-adapted*) gene is one whose constitutive
 expression in one group already matches the stress-induced (or stress-repressed)
@@ -261,7 +264,7 @@ per cell are strongly recommended (section 14).
 ### 4.3 Precomputed contrast tables (alternative entry point)
 
 If you already ran a differential-expression analysis, call
-`classify_responses()` directly with the five contrasts:
+`classify_responses()` directly with the contrasts:
 
 | key | numerator vs denominator |
 |---|---|
@@ -270,19 +273,26 @@ If you already ran a differential-expression analysis, call
 | `basal` | B control vs A control |
 | `b_stress_vs_a_control` | B stress vs A control |
 | `a_stress_vs_b_control` | A stress vs B control |
+| `interaction` | (B stress - B control) - (A stress - A control) |
 
-Each table needs `log2FoldChange` and `padj` (adjusted p-value), plus `lfcSE`
-if you use the equivalence test. A positive log2 fold change must mean
-*higher in the numerator*, p-values must be adjusted (FDR), and every table
+The `lenient` and `strict` presets need the first five tables, each with
+`log2FoldChange` and `padj` (plus `lfcSE` for an equivalence margin). The
+default `evidence` preset needs all six, each with `log2FoldChange`, the raw
+p-value `pvalue` and `padj`, and `lfcSE` in the two crossed contrasts. A
+positive log2 fold change must mean *higher in the numerator*, and every table
 must keep all tested genes (no top lists).
 
-| tool | log2 fold change | adjusted p | standard error |
-|---|---|---|---|
-| DESeq2 / PyDESeq2 | `log2FoldChange` | `padj` | `lfcSE` |
-| edgeR (`topTags`) | `logFC` | `FDR` | not reported |
-| limma (`topTable`) | `logFC` | `adj.P.Val` | `stdev.unscaled * sqrt(s2.post)` |
+| tool | log2 fold change | raw p | adjusted p | standard error |
+|---|---|---|---|---|
+| DESeq2 / PyDESeq2 | `log2FoldChange` | `pvalue` | `padj` | `lfcSE` |
+| edgeR (`topTags`) | `logFC` | `PValue` | `FDR` | not reported |
+| limma (`topTable`) | `logFC` | `P.Value` | `adj.P.Val` | `stdev.unscaled * sqrt(s2.post)` |
 
-**R, edgeR** (one quasi-likelihood fit, five contrasts):
+edgeR does not report standard errors, so with edgeR tables use a published
+preset, or the `evidence` preset with standard errors computed elsewhere.
+
+**R, edgeR** (one quasi-likelihood fit, six contrasts; classified with the
+`lenient` preset because edgeR gives no standard errors):
 
 ```r
 library(edgeR); library(altiro)
@@ -300,13 +310,14 @@ con <- makeContrasts(
   basal                 = IL22_Control - PL12_Control,
   b_stress_vs_a_control = IL22_Salt    - PL12_Control,
   a_stress_vs_b_control = PL12_Salt    - IL22_Control,
+  interaction           = (IL22_Salt - IL22_Control) - (PL12_Salt - PL12_Control),
   levels = design)
 tabs <- lapply(colnames(con), function(k) {
   tt <- topTags(glmQLFTest(fit, contrast = con[, k]), n = Inf, sort.by = "none")$table
-  data.frame(log2FoldChange = tt$logFC, padj = tt$FDR, row.names = rownames(tt))
+  data.frame(log2FoldChange = tt$logFC, pvalue = tt$PValue, padj = tt$FDR, row.names = rownames(tt))
 })
 names(tabs) <- colnames(con)
-cls <- classify_responses(tabs, group_names = c("PL12", "IL22"))
+cls <- classify_responses(tabs, preset = "lenient", group_names = c("PL12", "IL22"))
 ```
 
 **R, limma-voom** (same design and contrasts, with standard errors):
@@ -317,7 +328,8 @@ lfit <- eBayes(contrasts.fit(lmFit(v, design), con))
 tabs <- lapply(colnames(con), function(k) {
   tt <- topTable(lfit, coef = k, number = Inf, sort.by = "none")
   se <- (lfit$stdev.unscaled[, k] * sqrt(lfit$s2.post))[rownames(tt)]
-  data.frame(log2FoldChange = tt$logFC, padj = tt$adj.P.Val, lfcSE = se, row.names = rownames(tt))
+  data.frame(log2FoldChange = tt$logFC, pvalue = tt$P.Value, padj = tt$adj.P.Val, lfcSE = se,
+             row.names = rownames(tt))
 })
 names(tabs) <- colnames(con)
 cls <- classify_responses(tabs, group_names = c("PL12", "IL22"))
@@ -326,24 +338,26 @@ cls <- classify_responses(tabs, group_names = c("PL12", "IL22"))
 **Python or R, from files** (one file per contrast, gene ids in the first column):
 
 ```python
-tabs = alt.read_contrasts(paths, lfc_col="logFC", padj_col="FDR")   # limma: padj_col="adj.P.Val"
-cls = alt.classify_responses(tabs, group_names=("PL12", "IL22"))
+tabs = alt.read_contrasts(paths, lfc_col="logFC", padj_col="FDR", pvalue_col="PValue")
+cls = alt.classify_responses(tabs, preset="lenient", group_names=("PL12", "IL22"))
+# limma: padj_col="adj.P.Val", pvalue_col="P.Value"; with an lfcSE column the default preset works
 ```
 
 **Command line:**
 
 ```bash
 altiro classify --a-response a.csv --b-response b.csv --basal basal.csv \
-  --b-stress-vs-a-control bsac.csv --a-stress-vs-b-control asbc.csv \
-  --lfc-col logFC --padj-col FDR --group-names PL12 IL22 --out results_edger
+  --b-stress-vs-a-control bsac.csv --a-stress-vs-b-control asbc.csv --interaction int.csv \
+  --lfc-col logFC --padj-col FDR --pvalue-col PValue --preset lenient \
+  --group-names PL12 IL22 --out results_edger
 ```
 
-On the rice example, edgeR and DESeq2 give the same model for 90% of the genes
-tested by both (70% among genes that respond according to DESeq2); the
-differences come from the filtering and statistics of each tool.
+On the rice example, edgeR and DESeq2 give the same `lenient` model for 90% of
+the genes tested by both (70% among genes that respond according to DESeq2);
+the differences come from the filtering and statistics of each tool.
 
 You can also pass a single wide table whose columns are
-`<key>_log2FoldChange`, `<key>_padj` (and `<key>_lfcSE`).
+`<key>_log2FoldChange`, `<key>_pvalue`, `<key>_padj` (and `<key>_lfcSE`).
 
 ---
 
@@ -359,19 +373,71 @@ You can also pass a single wide table whose columns are
    design `~ cell` (DESeq2 in R, PyDESeq2 in Python). Size factors and
    dispersions are therefore estimated across both groups, as in the
    publication.
-4. **Contrasts.** The five contrasts of section 4.3 are extracted with
-   Benjamini-Hochberg adjustment, Cook's outlier filtering and independent
-   filtering (both can be switched off). `filter_alpha` sets the level used by
+4. **Contrasts.** The six contrasts of section 4.3 are extracted: five Wald
+   tests between pairs of cells and the interaction, a Wald test of
+   `B_stress - B_control - A_stress` in the coefficients of the `~ cell` fit
+   (reference `A_control`). Each table has Benjamini-Hochberg adjusted
+   p-values, Cook's outlier filtering and independent filtering (both can be
+   switched off). The `evidence` preset reads the raw p-values and adjusts them
+   itself, so independent filtering does not remove features from it. `filter_alpha` sets the level used by
    the independent filtering; by default it equals `alpha`. The published
    script used 0.01 for filtering and 0.05 for classification
    (`alpha=0.05, filter_alpha=0.01`).
-5. **Classification** with the classification rules (section 6).
+5. **Classification** with the classification rules (section 6), by default
+   the `evidence` preset.
 6. **Summaries**: counts per model with explicit denominators, and the
    primed-asymmetry test.
 
 ---
 
 ## 6. The classification rules
+
+### 6.1 Default rules (`evidence` preset)
+
+The published rules (6.2) read "not significantly different" as "same level"
+and "significant in A but not in B" as "A-specific response". Both are
+absences of evidence. The default rules ask instead for positive evidence for
+every part of a call:
+
+| call | evidence required |
+|---|---|
+| response of group X | X's response contrast (`a_response` or `b_response`), with a non-zero sign |
+| shared / opposite | both responses; flag `response_magnitude_differs` if the interaction is also significant |
+| X responds, the other group does not | X's response, no significant response in the other group, and a significant `interaction` with the sign of X's response (A: opposite sign; B: same sign) |
+| primed | in addition, a significant `basal` difference in the direction implied by the case, and **equivalence** of X under stress with the other group's control (TOST with margin `equivalence_margin`, default 1 log2 unit, i.e. twofold) |
+| unique | in addition, a significant difference between X under stress and the other group's control |
+| unresolved | X responds alone, but neither call has the evidence it needs; the flag names what is missing |
+| no response | no response in either group; split by the `basal` contrast (BH across features) |
+
+**Error control (stage-wise testing).** A call combines several tests, so the
+error has to be controlled for the call as a whole. The default
+`multiplicity="stagewise"` follows stageR (Van den Berge et al. 2017):
+
+1. **Screening.** Each feature gets one p-value for "responds in at least one
+   group", the Simes combination of the two response p-values,
+   `min(2 min(p_A, p_B), max(p_A, p_B))`. These are adjusted with
+   Benjamini-Hochberg across features; the `R` features with adjusted value
+   below `alpha` out of `G` tested pass.
+2. **Confirmation.** For each feature that passed, the eight tests it may need
+   (two responses, interaction, basal, two equivalence tests, two crossed
+   differences) are adjusted with Holm's method within the feature, and a
+   test is confirmed when its Holm-adjusted p-value is below `alpha * R / G`.
+   Equivalently, the stage-wise adjusted value `min(1, p_Holm * G / R)` is
+   below `alpha`; `q_primed` and `q_unique` report the largest such value
+   among the tests a call needs.
+
+This controls the false discovery rate at the level of features (the expected
+fraction of called features with at least one false component). The
+alternative `multiplicity="joint_bh"` makes each call one intersection-union
+test, whose p-value is the largest p-value of its components, and adjusts it
+with Benjamini-Hochberg across features. It is also valid and more
+conservative.
+
+All tests use raw p-values, so a feature is `unclassified` only when a p-value
+that its call needs is missing (Cook's outliers, all-zero counts), not when
+independent filtering removed its adjusted p-value.
+
+### 6.2 Published rules (`lenient` and `strict` presets)
 
 A contrast is **significant** when `padj < alpha` (and
 `|log2FC| >= min_abs_lfc`, default 0). Its **direction** is the sign of the
@@ -396,26 +462,44 @@ log2 fold change rounded to `sign_digits` (default 2) decimals.
 
 The `flags` column records why a call may deserve attention:
 
-* `na_treated_as_not_de`: at least one contrast consulted for this feature had
-  a missing adjusted p-value and, under `na_action="not_de"`, it was read as
-  "not significant". Missing values come from DESeq2's independent filtering
-  (low counts) and Cook's outlier detection.
-* `basal_difference_not_significant`: the feature would be primed under
-  the lenient rules but was demoted to unique because no significant basal
-  difference supports it (only with `require_basal_difference`).
+* `interaction_not_significant` (evidence): the feature responds in one group
+  only, but the difference between the two responses is not significant.
+* `basal_difference_not_supported` (evidence): the interaction supports a
+  group-specific response, but no significant basal difference in the
+  direction a primed call needs, and the crossed difference is not significant
+  either.
+* `levels_neither_different_nor_equivalent` (evidence, and published rules
+  with an equivalence margin): the responding group under stress is neither
+  different from nor equivalent to the other group's control.
+* `response_magnitude_differs` (evidence): shared response whose size differs
+  between the groups (significant interaction).
+* `crossed_difference_within_margin` (evidence): primed call whose crossed
+  contrast is significant but within the equivalence margin.
+* `missing_pvalue` (evidence with `na_action="not_de"`): a raw p-value needed
+  by the call is missing.
+* `na_treated_as_not_de` (published rules): at least one contrast consulted
+  for this feature had a missing adjusted p-value and, under
+  `na_action="not_de"`, it was read as "not significant". Missing values come
+  from DESeq2's independent filtering (low counts) and Cook's outlier detection.
+* `basal_difference_not_significant` (published rules): the feature would be
+  primed under the lenient rules but was demoted to unique because no
+  significant basal difference supports it (only with
+  `require_basal_difference`).
 
 ---
 
 ## 7. Presets and options
 
-| option | `lenient` (default) | `strict` | meaning |
-|---|---|---|---|
-| `alpha` | 0.05 | 0.05 | adjusted p-value threshold |
-| `min_abs_lfc` | 0 | 0 | minimum absolute log2FC for "significant" |
-| `na_action` | `not_de` | `unclassified` | how missing `padj` is handled |
-| `require_basal_difference` | False | True | primed calls need a basal difference |
-| `equivalence_margin` | none | none | TOST equivalence for "same level" |
-| `sign_digits` | 2 | 2 | rounding before taking the sign |
+| option | `evidence` (default) | `lenient` | `strict` | meaning |
+|---|---|---|---|---|
+| `rules` | `joint` | `marginal` | `marginal` | positive evidence for every part of a call, or the published rules |
+| `multiplicity` | `stagewise` | - | - | error control of the joint rules (6.1) |
+| `alpha` | 0.05 | 0.05 | 0.05 | false discovery rate / adjusted p-value threshold |
+| `min_abs_lfc` | 0 | 0 | 0 | minimum absolute log2FC for a response |
+| `na_action` | `unclassified` | `not_de` | `unclassified` | how missing statistics are handled |
+| `require_basal_difference` | True | False | True | primed calls need a basal difference |
+| `equivalence_margin` | 1 | none | none | TOST equivalence for "same level" |
+| `sign_digits` | 2 | 2 | 2 | rounding before taking the sign |
 
 Any option can be combined with any preset:
 
@@ -457,7 +541,9 @@ value used.
 
 ### 7.1 Missing adjusted p-values (`na_action`)
 
-Under the lenient rules a missing value counts as "not different". In the
+This option matters mostly for the published rules; the `evidence` preset uses
+raw p-values, which independent filtering does not remove. Under the lenient
+rules a missing value counts as "not different". In the
 contrasts that test whether two levels are *equal*, this pushes features
 towards the primed class. With `na_action="unclassified"` such features get the
 label `unclassified` instead. Most of them are low-count genes removed by the
@@ -480,19 +566,39 @@ otherwise the feature becomes the corresponding unique response.
 `equivalence_margin = m` (log2 units), the matching contrast must pass a two
 one-sided test (TOST) for `|log2FC| < m`:
 
-`p = max( P(Z > (lfc + m)/se), P(Z < (lfc - m)/se) )`, BH-adjusted across
-features, which is the construction DESeq2 uses with
-`altHypothesis = "lessAbs"`. Features that are neither different nor
+`p = max( P(Z > (lfc + m)/se), P(Z < (lfc - m)/se) )`, which is the
+construction DESeq2 uses with `altHypothesis = "lessAbs"`. With the published
+rules it is BH-adjusted across features; with the `evidence` preset it enters
+the stage-wise procedure. Features that are neither different nor
 equivalent are labelled `unresolved_<case>`. Choose `m` before looking at the
-results (0.5 to 1 is common); with 2-3 replicates few genes can be shown to be
-equivalent within 0.5 log2 units, which is itself informative.
+results. The `evidence` default is 1 (twofold), a margin wide enough to be
+shown with three replicates; 0.585 (1.5-fold) is stricter and, with three
+replicates, few genes can be shown to be equivalent within it, which is itself
+informative.
 
 ### 7.4 Which preset should I use?
 
+* For new analyses: `evidence` (the default). Report the equivalence margin
+  and the numbers of `unresolved` features, which tell how much the data can
+  decide.
 * To reproduce or compare with the original publication: `lenient`.
-* To claim that a group is pre-adapted, or when the two groups are
-  near-isogenic (e.g. an introgression line and its recurrent parent): `strict`,
-  ideally with an equivalence margin, and report both.
+* `strict` keeps the published logic but requires a basal difference and
+  treats missing statistics explicitly; it is a useful intermediate when
+  comparing with earlier results.
+
+### 7.5 Error control of the joint rules (`multiplicity`)
+
+`"stagewise"` (default) and `"joint_bh"` are described in section 6.1. Both
+control the false discovery rate of the calls; the stage-wise procedure has
+more power because a feature that passed the screening stage is tested
+against a threshold that grows with the number of responding features.
+
+```python
+alt.classify_responses(contrasts, multiplicity="joint_bh")
+```
+```r
+classify_responses(contrasts, multiplicity = "joint_bh")
+```
 
 ---
 
@@ -510,7 +616,13 @@ One row per feature (index / row names = feature id):
 | `responding_group` | A, B, `both` or `none` |
 | `description` | human-readable sentence with your group names |
 | `flags` | see section 6 |
-| `<key>_log2FoldChange`, `<key>_padj` | statistics of the five contrasts |
+| `baseMean` | mean of normalized counts (when present in the contrasts) |
+| `<key>_log2FoldChange`, `<key>_pvalue`, `<key>_padj` | statistics of each contrast |
+| `screen_padj` | `evidence`: adjusted p-value of the screening stage |
+| `q_primed`, `q_unique` | `evidence`: stage-wise adjusted p-values of the primed and unique calls for the group the call is about (else the group with the stronger response) |
+
+With the `evidence` preset the table also carries `n_tested`, `n_screened`
+and `confirmation_alpha` (Python: `cls.attrs`; R: `attributes(cls)`).
 
 ### 8.2 `summary`
 
@@ -524,12 +636,19 @@ reported on purpose:
 
 ### 8.3 `asymmetry` (`primed_asymmetry()`)
 
-Among features that respond in only one group, the fraction that ends in a
-primed state, for A-only and B-only responders, compared with Fisher's
-exact test. A larger raw number of primed genes in one direction can
-simply reflect that one group has more responsive genes; this test removes that
-effect. The odds ratio reported is the sample odds ratio
-`(SR_A * U_B) / (U_A * SR_B)`.
+Among features called primed or unique, the fraction that ends in a primed
+state, for A-only and B-only responders, compared with Fisher's exact test. A
+larger raw number of primed genes in one direction can simply reflect that one
+group has more responsive genes; this comparison conditions on it. The odds
+ratio reported is the sample odds ratio `(SR_A * U_B) / (U_A * SR_B)`.
+
+The fraction still depends on how strongly and how precisely each group's
+responses are measured, so the table also reports a stratified comparison:
+features are grouped into four equal-frequency bins of the absolute log2 fold
+change of the responding group and four bins of mean expression, and the two
+directions are compared within these 16 strata with the Cochran-Mantel-Haenszel
+test (`mh_odds_ratio`, `cmh_pvalue`, `n_strata`; `mantelhaen.test` in R, the
+same computation in Python). Treat both results as descriptive.
 
 ### 8.4 Files written by `save()` / `save_altiro()`
 
@@ -539,7 +658,7 @@ results/
   summary.tsv
   primed_asymmetry.tsv
   normalized_counts.tsv
-  contrasts/contrast_<key>.tsv     (full DESeq2 / PyDESeq2 tables)
+  contrasts/contrast_<key>.tsv     (full DESeq2 / PyDESeq2 tables, six contrasts)
   model_patterns.png / .pdf        (the 15 patterns with counts and percentages)
   model_summary.png / .pdf         (bar chart: features per model and case)
 ```
@@ -774,33 +893,42 @@ tabs = alt.read_contrasts(paths, id_col="gene", lfc_col="logFC", padj_col="FDR")
    Rows become ortholog ids; columns are the samples of A followed by B
    (sample names must be unique).
 
-   **Optional length correction.** `length_normalize=True` applies the
-   correction of the original publication, `Q = round(E / L_kb)`: the count of
-   each gene is divided by its length in kilobases and rounded, separately for
-   each species and before merging. The result is still an **integer** matrix,
-   ready for DESeq2/PyDESeq2. Lengths are given in base pairs, one vector per
-   species indexed by gene id:
+   **Gene length.** Orthologs can differ in length between species, and
+   longer transcripts collect more reads, so the basal and crossed contrasts
+   need a length correction. Give the lengths to the model instead of changing
+   the counts. In R, `run_contrasts()` and `altiro()` take `lengths`, a table
+   with the length of each ortholog in A and in B (`ortholog_lengths()` builds
+   it in the row order of the merged matrix). The lengths enter DESeq2 as gene-
+   and sample-specific normalization factors (`estimateSizeFactors(normMatrix
+   = )`), as `tximport` does with average transcript lengths, so the counts
+   keep their negative-binomial distribution:
 
-   ```python
-   counts = alt.merge_ortholog_counts(counts_a, counts_b, orth,
-                                      lengths_a=lengths_a, lengths_b=lengths_b,
-                                      length_normalize=True)
-   ```
    ```r
-   counts <- merge_ortholog_counts(counts_a, counts_b, orth,
-                                   lengths_a = lengths_a, lengths_b = lengths_b,
-                                   length_normalize = TRUE)
+   counts <- merge_ortholog_counts(counts_a, counts_b, orth)
+   L <- ortholog_lengths(orth, lengths_a, lengths_b)      # bp, named vectors
+   res <- altiro(counts, samples, ..., lengths = L)
    ```
 
-   The corrected values are no longer raw read counts, which changes the
-   mean-variance relationship DESeq2 models. The option is off by default; use
-   it to replicate the published analysis or as a sensitivity check, and never
-   when both groups share a genome.
+   Only relative lengths matter: a length ratio that is the same for every
+   ortholog is absorbed by library-size normalization. PyDESeq2 has no
+   normalization factors, so in Python compute the contrasts in R (or with
+   another tool that models length) and classify them with `read_contrasts()`;
+   `alt.ortholog_lengths()` writes the length table that R needs.
+
+   The correction of the original publication, `length_normalize=True`
+   (`Q = round(E / L_kb)` per species before merging), is deprecated since
+   0.7.0 and gives a warning: dividing counts by length changes their
+   mean-variance relation, so the negative-binomial model no longer holds and
+   the basal and crossed contrasts lose their error control. Keep it only to
+   reproduce the published analysis.
 4. **Run the workflow** with the species as groups.
 
 Basal differences between species mix biology with technical effects
-(reference quality, transcript length, mappability, annotation of UTRs). Treat
-`no_response_1/2` and the basal part of primed calls with that in mind.
+(reference quality, transcript length, mappability, annotation of UTRs). The
+length offsets remove only the length part. Treat `no_response_1/2` and the
+basal part of primed calls with that in mind; the cross-species workflow has
+been checked with simulations (see the article), not with an external
+benchmark.
 
 ---
 
@@ -955,7 +1083,7 @@ paths = {
     "a_stress_vs_b_control": "Sly.drought_Spenn.control.csv",
 }
 tabs = alt.read_contrasts(paths, id_col="Row.names")
-cls = alt.classify_responses(tabs, group_names=("S. lycopersicum", "S. pennellii"))
+cls = alt.classify_responses(tabs, preset="lenient", group_names=("S. lycopersicum", "S. pennellii"))
 alt.summarize_classification(cls)
 ```
 
@@ -966,7 +1094,8 @@ branch, including missing values and zero fold changes.
 
 To refit from counts with the published settings use
 `min_total_count=10, alpha=0.05, filter_alpha=0.01`, and
-`merge_ortholog_counts(..., length_normalize=True)` for the length correction.
+`merge_ortholog_counts(..., length_normalize=True)` for the length correction
+(deprecated, see section 10), and classify with `preset="lenient"`.
 
 ---
 
@@ -974,8 +1103,10 @@ To refit from counts with the published settings use
 
 * **Classifier**: identical. Given the same contrast tables, both languages
   return the same label for every feature (tested on 240,000 random
-  classifications with four option sets, on a shared fixture in both test
-  suites, and on the two worked examples).
+  classifications with four option sets of the published rules, on a shared
+  fixture in both test suites that covers the `evidence` preset with both
+  error-control procedures, and on the two worked examples). The stage-wise
+  q-values and the asymmetry tests are also identical.
 * **Differential expression engine**: DESeq2 (R) and PyDESeq2 (Python) are
   separate implementations. Fold changes agree almost perfectly
   (correlation > 0.9999 on the examples), but adjusted p-values near the
@@ -991,15 +1122,20 @@ To refit from counts with the published settings use
 
 * **Absence of evidence.** Under the lenient rules, "same level" means "not
   significantly different". Low power (few replicates, low counts) therefore
-  inflates primed calls. Report the `strict` preset alongside, or use an
-  equivalence margin.
+  inflates primed calls. The `evidence` preset replaces it with an
+  equivalence test; with few replicates many single-group responses stay
+  `unresolved`, which is the honest outcome.
 * **False positives flow into the primed class.** A false-positive response in one
   group, for a gene whose basal level does not differ between groups, is
-  classified as primed under the lenient rules. `require_basal_difference`
-  blocks this route.
+  classified as primed under the lenient rules. The basal requirement of the
+  `evidence` and `strict` presets blocks this route.
 * **Unique vs shared.** "Significant in A and not in B" does not prove that the
-  responses differ. If the difference of responses itself is your question,
-  test the interaction (`~ group + group:condition`) separately.
+  responses differ. The `evidence` preset therefore requires a significant
+  interaction for every single-group call; under the published rules, test
+  the interaction separately.
+* **Equivalence margin.** Primed calls under `evidence` mean "within the
+  margin", not "identical". Report the margin, and check how the counts change
+  with it.
 * **Directional claims.** Use `primed_asymmetry()` before concluding that one
   group is "more pre-adapted": raw counts of primed cases depend on how
   many genes respond in each group.
@@ -1016,7 +1152,7 @@ To refit from counts with the published settings use
 | Python | R | purpose |
 |---|---|---|
 | `run_altiro()` | `altiro()` | counts -> contrasts -> classification |
-| `run_contrasts()` | `run_contrasts()` | fit (Py)DESeq2 and extract the five contrasts |
+| `run_contrasts()` | `run_contrasts()` | fit (Py)DESeq2 and extract the six contrasts (R: optional `lengths`) |
 | `build_design()` | `build_design()` | map samples to the four cells |
 | `classify_responses()` | `classify_responses()` | classification rules |
 | `classification_options()` | `classification_options()` | presets and options |
@@ -1028,6 +1164,7 @@ To refit from counts with the published settings use
 | `reciprocal_best_hits()` | `reciprocal_best_hits()` | orthologs from two BLAST files |
 | `read_blast_tabular()`, `best_hits()` | same | BLAST helpers |
 | `merge_ortholog_counts()` | `merge_ortholog_counts()` | ortholog-level count matrix |
+| `ortholog_lengths()` | `ortholog_lengths()` | length table for the R length offsets |
 | `plotting.plot_model_patterns()` | `plot_model_patterns()` | the 15 patterns with counts; custom `condition_labels`, `model_labels`, `group_names`, `title` |
 | `plotting.plot_summary()` | `plot_summary()` | bar chart of models |
 | `plotting.plot_feature()` | - | normalized counts of one feature |
@@ -1035,7 +1172,7 @@ To refit from counts with the published settings use
 | `save_plots()` | `save_plots()` | write `model_patterns` and `model_summary` figures |
 | `load_example()`, `list_examples()` | same | bundled example data (`rice_salt`, `ovarian_brequinar`) |
 | `example_files()`, `export_example()` | same | paths / copies of the example files |
-| `CONTRAST_KEYS` | `contrast_keys()` | the five contrast names |
+| `CONTRAST_KEYS`, `ALL_CONTRAST_KEYS` | `contrast_keys()`, `contrast_keys(TRUE)` | the five contrast names of the published rules, and the six with the interaction |
 
 Every function is documented in place: `help(alt.classify_responses)` in
 Python, `?classify_responses` in R.
@@ -1050,7 +1187,9 @@ Python, `?classify_responses` in R.
 | `Empty design cell(s)` | a group x condition combination has no samples; `group_a`, `group_b`, `control` and `stress` must match the values in the sample table exactly (case-sensitive) |
 | `Expected N fields in line M` when reading the sample table | spaces instead of tabs (common after copy-paste); fix the file or read it with `sep=r"\s+"` |
 | `Samples missing from the count matrix` | sample table row names do not match count columns |
-| `Contrast tables cover different features` | the five tables were filtered differently; only shared features are used |
+| `Contrast tables cover different features` | the tables were filtered differently; only shared features are used |
+| `The 'evidence' rules need the 'interaction' contrast` | tables from another tool: add the interaction contrast, or use `preset="lenient"` |
+| `The 'evidence' rules need raw p-values` | keep the raw p-value column (`pvalue_col=` for `PValue` or `P.Value`) |
 | `equivalence_margin requires an 'lfcSE' column` | keep the standard-error column when exporting contrasts |
 | `run_contrasts() needs PyDESeq2` | `pip install "altiro[deseq]"` |
 | `The dispersion trend curve fitting did not converge` (PyDESeq2) | informative warning; PyDESeq2 falls back to a mean dispersion trend |
@@ -1067,5 +1206,9 @@ DESeq2 / PyDESeq2 should be cited as well:
 * Muzellec B, Telenczuk M, Cabeli V, Andreux M (2023). PyDESeq2: a python
   package for bulk RNA-seq differential expression analysis.
   *Bioinformatics* 39: btad547.
+* Van den Berge K, Soneson C, Robinson MD, Clement L (2017). stageR: a general
+  stage-wise method for controlling the gene-level false discovery rate in
+  differential expression and differential transcript usage. *Genome Biology*
+  18: 151.
 
 License: MIT.

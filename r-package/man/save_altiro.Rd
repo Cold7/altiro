@@ -21,7 +21,7 @@ Invisibly, \code{outdir}.
 }
 \description{
 Writes \code{classification.tsv}, \code{summary.tsv}, \code{primed_asymmetry.tsv},
-\code{normalized_counts.tsv}, the five contrast tables and, with \code{plots = TRUE}
+\code{normalized_counts.tsv}, the six contrast tables and, with \code{plots = TRUE}
 (default), the figures \verb{model_patterns.<fmt>} (the 15 patterns with counts)
 and \verb{model_summary.<fmt>} (bar chart).
 }
