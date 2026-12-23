@@ -6,9 +6,7 @@ on:
 
 jobs:
   check:
-    # Pinned: on ubuntu-latest (Ubuntu 26.04, GCC 15) Posit Package Manager has no binaries yet
-    # and BiocParallel, a DESeq2 dependency, fails to compile from source.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
@@ -21,7 +19,13 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           working-directory: r-package
-          extra-packages: any::rcmdcheck
+          # BH (Boost headers) is pinned to 1.90: BiocParallel 1.44 and 1.46, a DESeq2
+          # dependency built from source here, do not compile with BH 1.93, and BH 1.90
+          # works with BiocParallel 1.44, 1.46 and 1.48. A url:: reference is the form of
+          # the pin that pak honours together with DESeq2's own BH dependency.
+          extra-packages: |
+            any::rcmdcheck
+            url::https://cloud.r-project.org/src/contrib/Archive/BH/BH_1.90.0-1.tar.gz
           needs: check
       - uses: r-lib/actions/check-r-package@v2
         with:
