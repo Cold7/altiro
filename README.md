@@ -212,6 +212,7 @@ python/        Python package (pip-installable, src layout, pytest suite)
 r-package/     R package (roxygen2 docs, testthat suite, vignette)
 docs/          user manual and figures
 examples/      runnable examples in both languages
+benchmarks/    simulation benchmark and timing scripts of the manuscript
 tools/         maintenance scripts (shared test fixture)
 ```
 
