@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,13 +7,13 @@ name = "altiro"
 version = "0.7.0"
 description = "ALTIRO (Analysis of Latent Transcriptional Induction and Response Outcomes). Classify expression response models (primed, shared, unique, opposite, no response) of orthologs or genes in 2 x 2 designs."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "J. Sebastián Contreras-Riquelme", email = "contrerasriquelme.sebastian@gmail.com" }]
 requires-python = ">=3.9"
 keywords = ["RNA-seq", "orthologs", "differential expression", "primed", "stress-ready", "comparative transcriptomics", "DESeq2"]
 classifiers = [
   "Programming Language :: Python :: 3",
-  "License :: OSI Approved :: MIT License",
   "Operating System :: OS Independent",
   "Topic :: Scientific/Engineering :: Bio-Informatics",
   "Intended Audience :: Science/Research",
