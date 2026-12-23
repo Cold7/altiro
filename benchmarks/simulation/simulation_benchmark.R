@@ -7,7 +7,8 @@
 #
 # The script reproduces the two simulations reported in the manuscript:
 #
-#   1. Two-by-two benchmark (Table 2, Fig. 4a-c, Fig. S7, Tables S11 and S12).
+#   1. Two-by-two benchmark (Table 2, Fig. 4a-c, Fig. S7, Tables S11, S12 and
+#      the simulation part of S17).
 #      Two groups (A, B) under two conditions (control, stress), 10,000 genes,
 #      3, 5 and 10 replicates per cell, three data sets per replicate number.
 #   2. Cross-species simulation (Fig. 4d, Fig. S8, Table S13). The same design,
@@ -36,7 +37,7 @@
 #   benchmark_summary.csv             mean and SD over data sets (Table 2)
 #   benchmark_confusion_<preset>_n<r>.csv   true vs called model (S12, Fig. S7)
 #   benchmark_absence.csv             no_response calls whose absence of response
-#                                     is shown, and how often they are correct (S11)
+#                                     is shown, and how often they are correct (S17)
 #   cross_species_calls.tsv.gz        true and called label of every ortholog
 #   cross_species_metrics_per_run.csv metrics of each data set (S13, Fig. S8)
 #   cross_species_summary.csv         mean over data sets
