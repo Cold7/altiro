@@ -149,6 +149,17 @@ model_definitions <- function(group_names = c("A", "B"), include_extra = FALSE) 
 #'   controls the false discovery rate at the feature level. `"joint_bh"`: each
 #'   call is one intersection-union test (largest component p-value) adjusted
 #'   with Benjamini-Hochberg across features; more conservative.
+#' @param require_absent_response Joint rules only. The labels `unique`,
+#'   `primed` and `no_response` state that a response was not detected. With
+#'   the joint rules the output also reports whether its absence is shown,
+#'   with a TOST of the response contrast against zero within
+#'   `equivalence_margin` (Benjamini-Hochberg across features): `q_absent`
+#'   for the other group of a single-group call, `q_no_response` for both
+#'   groups of a `no_response` call, and the flag
+#'   `other_response_not_excluded` on primed and unique calls where it is not
+#'   shown. If `TRUE` (default `FALSE`), primed and unique calls also require
+#'   that the absence of the other group's response is shown, and calls that
+#'   lack it are `unresolved`. Needs `lfcSE` in the response contrasts.
 #' @return A list of class `altiro_options`.
 #' @examples
 #' classification_options()
@@ -158,14 +169,15 @@ model_definitions <- function(group_names = c("A", "B"), include_extra = FALSE) 
 classification_options <- function(preset = c("evidence", "lenient", "strict", "paper"), alpha = NULL,
                                    min_abs_lfc = NULL, na_action = NULL, require_basal_difference = NULL,
                                    equivalence_margin = NULL, sign_digits = NULL, rules = NULL,
-                                   multiplicity = NULL) {
+                                   multiplicity = NULL, require_absent_response = NULL) {
   preset <- match.arg(preset)
   if (preset == "paper") {
     warning('preset "paper" was renamed "lenient"', call. = FALSE)
     preset <- "lenient"
   }
   o <- list(rules = "marginal", multiplicity = "stagewise", alpha = 0.05, min_abs_lfc = 0, na_action = "not_de",
-            require_basal_difference = FALSE, equivalence_margin = NULL, sign_digits = 2L)
+            require_basal_difference = FALSE, equivalence_margin = NULL, sign_digits = 2L,
+            require_absent_response = FALSE)
   if (preset == "strict") {
     o$na_action <- "unclassified"
     o$require_basal_difference <- TRUE
@@ -184,6 +196,7 @@ classification_options <- function(preset = c("evidence", "lenient", "strict", "
   if (!is.null(sign_digits)) o$sign_digits <- as.integer(sign_digits)
   if (!is.null(rules)) o$rules <- rules
   if (!is.null(multiplicity)) o$multiplicity <- multiplicity
+  if (!is.null(require_absent_response)) o$require_absent_response <- isTRUE(require_absent_response)
   if (!(o$alpha > 0 && o$alpha < 1)) stop("alpha must be in (0, 1)")
   if (o$min_abs_lfc < 0) stop("min_abs_lfc must be >= 0")
   if (!o$na_action %in% c("not_de", "unclassified")) stop("na_action must be 'not_de' or 'unclassified'")
@@ -192,6 +205,9 @@ classification_options <- function(preset = c("evidence", "lenient", "strict", "
   if (!o$multiplicity %in% c("stagewise", "joint_bh")) stop("multiplicity must be 'stagewise' or 'joint_bh'")
   if (o$rules == "joint" && is.null(o$equivalence_margin)) {
     stop("rules = 'joint' needs an equivalence_margin (log2 units, e.g. 1)")
+  }
+  if (isTRUE(o$require_absent_response) && o$rules != "joint") {
+    stop("require_absent_response needs rules = 'joint' (preset 'evidence')")
   }
   o$preset <- preset
   class(o) <- "altiro_options"
@@ -208,6 +224,7 @@ print.altiro_options <- function(x, ...) {
   cat("  na_action                :", x$na_action, "\n")
   cat("  require_basal_difference :", x$require_basal_difference, "\n")
   cat("  equivalence_margin       :", if (is.null(x$equivalence_margin)) "none" else x$equivalence_margin, "\n")
+  if (identical(x$rules, "joint")) cat("  require_absent_response  :", isTRUE(x$require_absent_response), "\n")
   cat("  sign_digits              :", x$sign_digits, "\n")
   invisible(x)
 }
@@ -296,7 +313,9 @@ equivalence_test <- function(log2fc, lfc_se, margin) {
 #'   `<key>_padj` for every contrast, `baseMean` when available and, with the
 #'   `"evidence"` preset, `screen_padj` (screening stage) and `q_primed` /
 #'   `q_unique` (stage-wise adjusted p-values of these calls for the group
-#'   the call is about, compared with `alpha`).
+#'   the call is about, compared with `alpha`), `q_absent` (absence of the
+#'   other group's response, single-group calls) and `q_no_response` (absence
+#'   of both responses, `no_response` calls).
 #' @param label_style `"primed"` (default) or `"stress_ready"`, the name used
 #'   before version 0.5.0 and in the original publication. Only the names in
 #'   the `label` and `model` columns change; the classification is the same.
@@ -495,6 +514,14 @@ classify_responses <- function(contrasts, preset = c("evidence", "lenient", "str
   m <- opts$equivalence_margin
   p_eq_a <- equivalence_test(lfc$a_stress_vs_b_control, .num(tabs$a_stress_vs_b_control, "lfcSE"), m)$pvalue
   p_eq_b <- equivalence_test(lfc$b_stress_vs_a_control, .num(tabs$b_stress_vs_a_control, "lfcSE"), m)$pvalue
+  # absence of a response: TOST of each response contrast against zero (BH across features)
+  has_se <- all(vapply(c("a_response", "b_response"), function(k) "lfcSE" %in% colnames(tabs[[k]]), logical(1)))
+  require_abs <- isTRUE(opts$require_absent_response)
+  if (require_abs && !has_se) stop("require_absent_response needs an 'lfcSE' column in the response contrasts")
+  p_abs_a <- if (has_se) equivalence_test(lfc$a_response, .num(tabs$a_response, "lfcSE"), m)$pvalue else rep(NA_real_, n)
+  p_abs_b <- if (has_se) equivalence_test(lfc$b_response, .num(tabs$b_response, "lfcSE"), m)$pvalue else rep(NA_real_, n)
+  q_abs_a <- stats::p.adjust(p_abs_a, method = "BH")
+  q_abs_b <- stats::p.adjust(p_abs_b, method = "BH")
   big_a <- abs(ifelse(is.na(lfc$a_response), 0, lfc$a_response)) >= opts$min_abs_lfc
   big_b <- abs(ifelse(is.na(lfc$b_response), 0, lfc$b_response)) >= opts$min_abs_lfc
   s_a <- s$a_response; s_b <- s$b_response; s_bas <- s$basal; s_int <- s$interaction
@@ -570,6 +597,15 @@ classify_responses <- function(contrasts, preset = c("evidence", "lenient", "str
     diff_b <- lt(q$b_stress_vs_a_control)
   }
 
+  abs_a <- lt(q_abs_a)
+  abs_b <- lt(q_abs_b)
+  not_excluded <- rep(FALSE, n)
+  if (require_abs) {
+    not_excluded <- ((call_pa | call_ua) & !abs_b) | ((call_pb | call_ub) & !abs_a)
+    call_pa <- call_pa & abs_b; call_ua <- call_ua & abs_b
+    call_pb <- call_pb & abs_a; call_ub <- call_ub & abs_a
+  }
+
   model <- rep("", n)
   case <- integer(n)
   flags <- vector("list", n)
@@ -594,7 +630,8 @@ classify_responses <- function(contrasts, preset = c("evidence", "lenient", "str
   only_b <- de_b & !de_a & model == ""
   model[only_a] <- "unresolved"; case[only_a] <- ifelse(a_up, 3L, 4L)[only_a]
   model[only_b] <- "unresolved"; case[only_b] <- ifelse(b_up, 1L, 2L)[only_b]
-  for (side in list(list(only_a, dir_a, bas_a), list(only_b, dir_b, bas_b))) {
+  add_flag((only_a | only_b) & not_excluded, "other_response_not_excluded")
+  for (side in list(list(only_a & !not_excluded, dir_a, bas_a), list(only_b & !not_excluded, dir_b, bas_b))) {
     sel <- side[[1]]
     no_int <- sel & !(sig_int & side[[2]])
     rest <- sel & !no_int
@@ -630,6 +667,12 @@ classify_responses <- function(contrasts, preset = c("evidence", "lenient", "str
   use_a <- ifelse(a_call, TRUE, ifelse(b_call, FALSE, use_a))
   extra$q_primed <- ifelse(use_a, q_pa, q_pb)
   extra$q_unique <- ifelse(use_a, q_ua, q_ub)
+  # evidence that the response that the call says is absent is absent
+  q_other <- ifelse(a_call, q_abs_b, ifelse(b_call, q_abs_a, NA_real_))
+  add_flag(model %in% c("primed", "unique") & !lt(q_other), "other_response_not_excluded")
+  extra$q_absent <- q_other
+  extra$q_no_response <- ifelse(model == "no_response", stats::p.adjust(pmax(p_abs_a, p_abs_b), method = "BH"),
+                                NA_real_)
   list(model = model, case = case, flags = flags, extra = extra, info = info)
 }
 

@@ -2,7 +2,7 @@
 
 *Analysis of Latent Transcriptional Induction and Response Outcomes* (package `altiro`, formerly `orthoresponse`)
 
-Version 0.7.0 · Python and R
+Version 0.7.1 · Python and R
 
 `altiro` classifies genes (within one species) or ortholog pairs (between
 two species) into **expression response models** in a 2 x 2 design: two
@@ -437,6 +437,37 @@ All tests use raw p-values, so a feature is `unclassified` only when a p-value
 that its call needs is missing (Cook's outliers, all-zero counts), not when
 independent filtering removed its adjusted p-value.
 
+**Absence of a response (since 0.7.1).** `no_response`, and the other group of
+a primed or unique call, mean that *no response was detected*, which is not
+evidence that the response is absent. The `evidence` preset therefore also
+tests each such response against zero with a TOST within
+`equivalence_margin`, adjusted with Benjamini-Hochberg across features, and
+reports it in two columns:
+
+| column | for | meaning |
+|---|---|---|
+| `q_absent` | primed, unique and unresolved calls | adjusted p-value that the response of the *other* group lies within `±equivalence_margin` |
+| `q_no_response` | `no_response` calls | adjusted p-value that *both* responses lie within the margin (the larger of the two TOST p-values) |
+
+Primed and unique calls whose `q_absent` is not below `alpha` carry the flag
+`other_response_not_excluded`. With `require_absent_response=True`
+(command line `--require-absent-response`), primed and unique calls also need
+`q_absent < alpha`; calls that lack it become `unresolved` with the same flag.
+Labels are unchanged when the option is off (the default). In the simulations
+of the manuscript, with three replicates, requiring the absence raised the
+precision of unique calls from 0.77 to 0.93 and lowered the fraction of wrong
+labels from 10.3 % to 3.2 %, at a cost in sensitivity for unique genes (0.43
+to 0.38). Among `no_response` calls, those with `q_no_response < 0.05` had no
+true response in 99.2 % of cases, against 83.2 % for the others. Use the
+option when wrong labels matter more than missed responses.
+
+```python
+alt.classify_responses(contrasts, require_absent_response=True)
+```
+```r
+classify_responses(contrasts, require_absent_response = TRUE)
+```
+
 ### 6.2 Published rules (`lenient` and `strict` presets)
 
 A contrast is **significant** when `padj < alpha` (and
@@ -475,6 +506,9 @@ The `flags` column records why a call may deserve attention:
   between the groups (significant interaction).
 * `crossed_difference_within_margin` (evidence): primed call whose crossed
   contrast is significant but within the equivalence margin.
+* `other_response_not_excluded` (evidence): primed or unique call in which
+  the absence of the other group's response is not shown (`q_absent` not below
+  `alpha`); with `require_absent_response=True` such calls are `unresolved`.
 * `missing_pvalue` (evidence with `na_action="not_de"`): a raw p-value needed
   by the call is missing.
 * `na_treated_as_not_de` (published rules): at least one contrast consulted
@@ -499,6 +533,7 @@ The `flags` column records why a call may deserve attention:
 | `na_action` | `unclassified` | `not_de` | `unclassified` | how missing statistics are handled |
 | `require_basal_difference` | True | False | True | primed calls need a basal difference |
 | `equivalence_margin` | 1 | none | none | TOST equivalence for "same level" |
+| `require_absent_response` | False | - | - | primed and unique calls need the absence of the other response shown (6.1) |
 | `sign_digits` | 2 | 2 | 2 | rounding before taking the sign |
 
 Any option can be combined with any preset:
@@ -620,6 +655,7 @@ One row per feature (index / row names = feature id):
 | `<key>_log2FoldChange`, `<key>_pvalue`, `<key>_padj` | statistics of each contrast |
 | `screen_padj` | `evidence`: adjusted p-value of the screening stage |
 | `q_primed`, `q_unique` | `evidence`: stage-wise adjusted p-values of the primed and unique calls for the group the call is about (else the group with the stronger response) |
+| `q_absent`, `q_no_response` | `evidence`: adjusted p-values that the response of the other group (primed, unique, unresolved) or both responses (`no_response`) lie within the equivalence margin (6.1) |
 
 With the `evidence` preset the table also carries `n_tested`, `n_screened`
 and `confirmation_alpha` (Python: `cls.attrs`; R: `attributes(cls)`).
@@ -1143,6 +1179,10 @@ To refit from counts with the published settings use
 * **Equivalence margin.** Primed calls under `evidence` mean "within the
   margin", not "identical". Report the margin, and check how the counts change
   with it.
+* **No response detected.** `no_response`, and "does not respond" in primed
+  and unique calls, mean that no response was detected. `q_absent` and
+  `q_no_response` say where its absence is shown; most genes without a
+  detected response are not shown to be unresponsive with three replicates.
 * **Directional claims.** Use `primed_asymmetry()` before concluding that one
   group is "more pre-adapted": raw counts of primed cases depend on how
   many genes respond in each group.

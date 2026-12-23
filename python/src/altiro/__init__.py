@@ -11,7 +11,7 @@ an equivalence test; the ``"lenient"`` and ``"strict"`` presets reproduce the
 rules of Contreras-Riquelme et al. (2025) PLoS One 20(5): e0324724.
 """
 
-__version__ = "0.7.0"
+__version__ = "0.7.1"
 
 from .classify import (  # noqa: E402
     ALL_CONTRAST_KEYS,

@@ -33,7 +33,9 @@ frame with columns \verb{<key>_log2FoldChange}, \verb{<key>_padj}, ...}
 \verb{<key>_padj} for every contrast, \code{baseMean} when available and, with the
 \code{"evidence"} preset, \code{screen_padj} (screening stage) and \code{q_primed} /
 \code{q_unique} (stage-wise adjusted p-values of these calls for the group
-the call is about, compared with \code{alpha}).}
+the call is about, compared with \code{alpha}), \code{q_absent} (absence of the
+other group's response, single-group calls) and \code{q_no_response} (absence
+of both responses, \code{no_response} calls).}
 
 \item{label_style}{\code{"primed"} (default) or \code{"stress_ready"}, the name used
 before version 0.5.0 and in the original publication. Only the names in

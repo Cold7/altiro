@@ -137,6 +137,18 @@ class ClassificationOptions:
     sign_digits:
         Number of decimals used to round log2 fold changes before taking their
         sign (the published script used 2).
+    require_absent_response:
+        Joint rules only. The labels ``unique``, ``primed`` and ``no_response``
+        state that a response was *not detected*; with the joint rules the
+        output also reports whether its absence is shown, with a TOST of the
+        response contrast against zero within ``equivalence_margin``
+        (Benjamini-Hochberg across features): ``q_absent`` for the other
+        group of a single-group call and ``q_no_response`` for both groups of
+        a ``no_response`` call, and the flag ``other_response_not_excluded``
+        on primed and unique calls where it is not shown. If True (default
+        False), primed and unique calls also require that the absence of the
+        other group's response is shown, and calls that lack it are labelled
+        ``unresolved``. Needs ``lfcSE`` in the response contrasts.
 
     The dataclass defaults are those of the ``"lenient"`` preset; use
     :func:`classification_options` to obtain any preset.
@@ -150,6 +162,7 @@ class ClassificationOptions:
     require_basal_difference: bool = False
     equivalence_margin: Optional[float] = None
     sign_digits: int = 2
+    require_absent_response: bool = False
 
     def __post_init__(self) -> None:
         if not 0 < self.alpha < 1:
@@ -166,6 +179,8 @@ class ClassificationOptions:
             raise ValueError(f"multiplicity must be one of {_MULTIPLICITY}")
         if self.rules == "joint" and self.equivalence_margin is None:
             raise ValueError("rules='joint' needs an equivalence_margin (log2 units, e.g. 1)")
+        if self.require_absent_response and self.rules != "joint":
+            raise ValueError("require_absent_response needs rules='joint' (preset 'evidence')")
 
 
 _PRESETS: Dict[str, ClassificationOptions] = {
@@ -559,6 +574,17 @@ def _classify_joint(t: Dict[str, pd.DataFrame], opts: ClassificationOptions, n: 
     m = opts.equivalence_margin
     p_eq_a = equivalence_test(lfc["a_stress_vs_b_control"], _num(t["a_stress_vs_b_control"], "lfcSE"), m)["pvalue"].to_numpy()
     p_eq_b = equivalence_test(lfc["b_stress_vs_a_control"], _num(t["b_stress_vs_a_control"], "lfcSE"), m)["pvalue"].to_numpy()
+    # absence of a response: TOST of each response contrast against zero (BH across features)
+    has_se = all("lfcSE" in t[k].columns for k in ("a_response", "b_response"))
+    if opts.require_absent_response and not has_se:
+        raise KeyError("require_absent_response needs an 'lfcSE' column in the response contrasts")
+    nan_n = np.full(n, np.nan)
+    p_abs_a = equivalence_test(lfc["a_response"], _num(t["a_response"], "lfcSE"), m)["pvalue"].to_numpy() if has_se else nan_n
+    p_abs_b = equivalence_test(lfc["b_response"], _num(t["b_response"], "lfcSE"), m)["pvalue"].to_numpy() if has_se else nan_n
+    q_abs_a, q_abs_b = adjust_bh(p_abs_a), adjust_bh(p_abs_b)
+    with np.errstate(invalid="ignore"):
+        abs_a = np.nan_to_num(q_abs_a, nan=1.0) < opts.alpha
+        abs_b = np.nan_to_num(q_abs_b, nan=1.0) < opts.alpha
     with np.errstate(invalid="ignore"):
         big_a = np.abs(np.nan_to_num(lfc["a_response"])) >= opts.min_abs_lfc
         big_b = np.abs(np.nan_to_num(lfc["b_response"])) >= opts.min_abs_lfc
@@ -635,6 +661,12 @@ def _classify_joint(t: Dict[str, pd.DataFrame], opts: ClassificationOptions, n: 
             diff_a = q["a_stress_vs_b_control"] < alpha
             diff_b = q["b_stress_vs_a_control"] < alpha
 
+    not_excluded = np.zeros(n, dtype=bool)
+    if opts.require_absent_response:
+        not_excluded = (call_pa | call_ua) & ~abs_b | (call_pb | call_ub) & ~abs_a
+        call_pa, call_ua = call_pa & abs_b, call_ua & abs_b
+        call_pb, call_ub = call_pb & abs_a, call_ub & abs_a
+
     model = np.full(n, "", dtype=object)
     case = np.zeros(n, dtype=int)
     flags = [[] for _ in range(n)]
@@ -663,7 +695,9 @@ def _classify_joint(t: Dict[str, pd.DataFrame], opts: ClassificationOptions, n: 
     case[only_a] = np.where(a_up, 3, 4)[only_a]
     model[only_b] = "unresolved"
     case[only_b] = np.where(b_up, 1, 2)[only_b]
-    for sel, dirok, basok in ((only_a, dir_a, bas_a), (only_b, dir_b, bas_b)):
+    for i in np.flatnonzero((only_a | only_b) & not_excluded):
+        flags[i].append("other_response_not_excluded")
+    for sel, dirok, basok in ((only_a & ~not_excluded, dir_a, bas_a), (only_b & ~not_excluded, dir_b, bas_b)):
         no_int = sel & ~(sig_int & dirok)
         rest = sel & ~no_int
         no_bas = rest & ~(sig_bas & basok) if basal_needed else np.zeros(n, dtype=bool)
@@ -705,6 +739,13 @@ def _classify_joint(t: Dict[str, pd.DataFrame], opts: ClassificationOptions, n: 
     use_a = np.where(a_call, True, np.where(b_call, False, use_a))
     extra["q_primed"] = np.where(use_a, q_pa, q_pb)
     extra["q_unique"] = np.where(use_a, q_ua, q_ub)
+    # evidence that the response that the call says is absent is absent
+    q_other = np.where(a_call, q_abs_b, np.where(b_call, q_abs_a, np.nan))
+    shown = np.nan_to_num(q_other, nan=1.0) < opts.alpha
+    for i in np.flatnonzero(np.isin(model, ["primed", "unique"]) & ~shown):
+        flags[i].append("other_response_not_excluded")
+    extra["q_absent"] = q_other
+    extra["q_no_response"] = np.where(model == "no_response", adjust_bh(np.maximum(p_abs_a, p_abs_b)), np.nan)
     return model, case, flags, extra
 
 
@@ -740,7 +781,9 @@ def classify_responses(
         Append ``<key>_log2FoldChange``, ``<key>_pvalue`` and ``<key>_padj``
         columns for every contrast, ``baseMean`` when available and, with the
         ``"evidence"`` preset, the joint adjusted p-values ``q_primed`` and
-        ``q_unique`` (for the group with the stronger response).
+        ``q_unique`` (for the group with the stronger response), ``q_absent``
+        (absence of the other group's response, single-group calls) and
+        ``q_no_response`` (absence of both responses, ``no_response`` calls).
     label_style:
         ``"primed"`` (default) or ``"stress_ready"``, the name used before
         version 0.5.0 and in the original publication. Only the names in the

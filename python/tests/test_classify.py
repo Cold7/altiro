@@ -159,6 +159,8 @@ def test_shared_fixture_matches_expected():
     assert (got.loc[expected.index, "label"] == expected["evidence"]).all()
     got = classify_responses(tables, multiplicity="joint_bh")
     assert (got.loc[expected.index, "label"] == expected["evidence_joint_bh"]).all()
+    got = classify_responses(tables, require_absent_response=True)
+    assert (got.loc[expected.index, "label"] == expected["evidence_absent_required"]).all()
 
 
 def test_format_asymmetry_matches_r_wording():

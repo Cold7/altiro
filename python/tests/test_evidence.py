@@ -213,3 +213,40 @@ def test_cmh_matches_statsmodels(contrasts):
     assert used == 9
     t = primed_asymmetry(classify_responses(contrasts))
     assert {"mh_odds_ratio", "cmh_pvalue", "n_strata"} <= set(t.columns)
+
+
+def test_absence_of_the_other_response():
+    """q_absent and the flag tell whether the response that a call says is absent is shown to be absent."""
+    s = 1e-12
+    # A induced past B's control level, B flat with lfc 0: absence of B's response shown
+    g = _label(_gene((s, 3), (0.6, 0), (0.5, 0.1), (0.5, 0.1), (s, 3), (s, -3)))
+    assert g["label"] == "unique_1" and g["q_absent"] < 0.05 and g["flags"] == ""
+    # same, but B's response is 0.9 log2 with SE 0.2: not significant, not shown absent within 1 log2
+    gene = _gene((s, 3), (0.3, 0.9), (0.5, 0.1), (0.5, 0.1), (s, 3), (s, -3))
+    g = _label(gene)
+    assert g["label"] == "unique_1" and g["q_absent"] > 0.05 and g["flags"] == "other_response_not_excluded"
+    g = _label(gene, require_absent_response=True)
+    assert g["label"] == "unresolved_3" and g["flags"] == "other_response_not_excluded"
+    # primed call with B flat: unchanged by the requirement
+    gene = _gene((s, 2), (0.6, 0), (s, 2), (s, 2), (0.9, 0.0), (s, -2))
+    assert _label(gene, require_absent_response=True)["label"] == "primed_3"
+    # no_response: both responses within the margin
+    g = _label(_gene((0.6, 0), (0.6, 0), (0.6, 0), (0.6, 0), (0.6, 0), (0.6, 0)))
+    assert g["label"] == "no_response_3" and g["q_no_response"] < 0.05 and np.isnan(g["q_absent"])
+
+
+def test_require_absent_response_validation(contrasts):
+    with pytest.raises(ValueError, match="joint"):
+        classify_responses(contrasts, preset="lenient", require_absent_response=True)
+    nose = {k: (v.drop(columns="lfcSE") if k in ("a_response", "b_response") else v) for k, v in contrasts.items()}
+    with pytest.raises(KeyError, match="lfcSE"):
+        classify_responses(nose, require_absent_response=True)
+    c = classify_responses(nose)
+    assert c["q_absent"].isna().all() and c["q_no_response"].isna().all()
+    # the requirement only moves primed and unique calls to unresolved
+    base = classify_responses(contrasts)
+    req = classify_responses(contrasts, require_absent_response=True)
+    moved = base["label"] != req["label"]
+    assert base.loc[moved, "model"].isin(["primed", "unique"]).all()
+    assert (req.loc[moved, "model"] == "unresolved").all()
+    assert (base.loc[moved, "q_absent"] >= 0.05).all()

@@ -1,3 +1,17 @@
+# altiro 0.7.1
+
+* **Evidence for the absence of a response.** The labels `unique`, `primed` and `no_response`
+  state that a response was not detected. With the `evidence` preset the classification now also
+  reports whether that absence is shown, with two one-sided tests of the response contrast against
+  zero within `equivalence_margin` (Benjamini-Hochberg across features): `q_absent` gives it for the
+  other group of a single-group call, `q_no_response` for both groups of a `no_response` call, and
+  primed and unique calls where it is not shown carry the flag `other_response_not_excluded`.
+  Labels are unchanged.
+* New option `require_absent_response` (default `FALSE`; command line `--require-absent-response`).
+  With `TRUE`, primed and unique calls also require that the absence of the other group's response
+  is shown, and calls that lack it are `unresolved` with the flag `other_response_not_excluded`.
+  It needs `lfcSE` in the response contrasts.
+
 # altiro 0.7.0
 
 * **New default preset `evidence`.** Every part of a call now needs positive evidence. A response

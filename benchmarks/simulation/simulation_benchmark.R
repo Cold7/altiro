@@ -23,9 +23,9 @@
 #   (default output folder: simulation_results)
 #
 # Requirements
-#   R >= 4.3, altiro >= 0.7.0 (https://github.com/Cold7/altiro), DESeq2.
+#   R >= 4.3, altiro >= 0.7.1 (https://github.com/Cold7/altiro), DESeq2.
 #   Results in the manuscript were obtained with R 4.5.3, DESeq2 1.50.2 and
-#   altiro 0.7.0. Run time is about 4 minutes on a 2.1 GHz Intel Xeon core.
+#   altiro 0.7.1. Run time is about 4 minutes on a 2.1 GHz Intel Xeon core.
 #   With these versions the script gives exactly the calls and metrics of the
 #   manuscript (the seeds are fixed below).
 #
@@ -35,6 +35,8 @@
 #   benchmark_metrics_per_run.csv     metrics of each simulated data set (S11)
 #   benchmark_summary.csv             mean and SD over data sets (Table 2)
 #   benchmark_confusion_<preset>_n<r>.csv   true vs called model (S12, Fig. S7)
+#   benchmark_absence.csv             no_response calls whose absence of response
+#                                     is shown, and how often they are correct (S11)
 #   cross_species_calls.tsv.gz        true and called label of every ortholog
 #   cross_species_metrics_per_run.csv metrics of each data set (S13, Fig. S8)
 #   cross_species_summary.csv         mean over data sets
@@ -125,10 +127,13 @@ simulate <- function(n_rep, seed, n_genes = 10000, n_each = 200) {
   list(counts = counts, samples = samples, truth = setNames(truth, rownames(counts)))
 }
 
-# Settings compared: the three presets and two variants of the default rules.
+# Settings compared: the three presets and three variants of the default rules.
+# evidence_absent also requires that the absence of the other group's response
+# is shown (require_absent_response = TRUE).
 configs <- list(evidence          = list(preset = "evidence"),
                 evidence_joint_bh = list(preset = "evidence", multiplicity = "joint_bh"),
                 evidence_m0.585   = list(preset = "evidence", equivalence_margin = 0.585),
+                evidence_absent   = list(preset = "evidence", require_absent_response = TRUE),
                 lenient           = list(preset = "lenient"),
                 strict            = list(preset = "strict"))
 
@@ -139,10 +144,17 @@ for (n_rep in c(3, 5, 10)) for (seed in 1:3) {
   cs <- suppressWarnings(suppressMessages(
     run_contrasts(s$counts, s$samples, "group", "condition", "A", "B", "control", "stress")))
   for (cf in names(configs)) {
-    cls <- do.call(classify_responses, c(list(cs, keep_statistics = FALSE), configs[[cf]]))
+    cls <- do.call(classify_responses, c(list(cs, keep_statistics = cf == "evidence"), configs[[cf]]))
     tr <- s$truth[rownames(cls)]
+    # with the default rules, whether the absence of a response is shown (TOST, BH < 0.05):
+    # for both groups of a no_response call, for the other group of a primed or unique call
+    absent <- rep(NA, nrow(cls))
+    if (cf == "evidence") {
+      absent <- ifelse(cls$model == "no_response", cls$q_no_response < 0.05,
+                       ifelse(cls$model %in% c("primed", "unique"), cls$q_absent < 0.05, NA))
+    }
     out[[length(out) + 1]] <- data.frame(n_rep = n_rep, seed = seed, config = cf, gene = seq_along(tr),
-                                         truth = tr, pred = cls$label)
+                                         truth = tr, pred = cls$label, absent = absent)
   }
   log_msg("benchmark, %2d replicates, data set %d: %d genes tested, %.0f s",
           n_rep, seed, nrow(cls), proc.time()[["elapsed"]] - t0)
@@ -277,6 +289,16 @@ summ <- do.call(rbind, lapply(seq_len(nrow(grp)), function(i) {
   cbind(grp[i, ], as.data.frame(as.list(v)))
 }))
 write.csv(summ, file.path(out_dir, "benchmark_summary.csv"), row.names = FALSE)
+
+# no_response calls of the default rules split by whether the absence of a
+# response is shown: number of calls and fraction that are truly no_response
+ev <- calls[calls$config == "evidence" & calls$pm == "no_response", ]
+absence <- do.call(rbind, lapply(split(ev, list(ev$n_rep, ev$seed, ev$absent), drop = TRUE), function(d) {
+  data.frame(n_rep = d$n_rep[1], seed = d$seed[1], absence_shown = d$absent[1], calls = nrow(d),
+             precision = mean(d$tm == "no_response"), missed_responses = sum(d$tm != "no_response"))
+}))
+absence <- absence[order(absence$n_rep, absence$seed, absence$absence_shown), ]
+write.csv(absence, file.path(out_dir, "benchmark_absence.csv"), row.names = FALSE)
 
 for (cf in names(configs)) for (n in c(3, 5, 10)) {
   d <- calls[calls$config == cf & calls$n_rep == n, ]

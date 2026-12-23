@@ -27,6 +27,10 @@ difference in the expected direction and an equivalence test (TOST, twofold
 margin) showing that the responding group reaches the other group's control
 level, and errors are controlled with a stage-wise procedure (as in stageR).
 Single-group responses without that evidence are reported as `unresolved`.
+Since 0.7.1 the output also tests whether the responses that a call reports
+as not detected are absent (`q_absent`, `q_no_response`), and
+`require_absent_response=True` makes that absence a condition of primed and
+unique calls.
 The `lenient` preset reproduces exactly the classification rules of
 Contreras-Riquelme *et al.* (2025) *PLoS One* 20(5): e0324724
 ([doi:10.1371/journal.pone.0324724](https://doi.org/10.1371/journal.pone.0324724)).

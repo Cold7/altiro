@@ -13,7 +13,8 @@ classification_options(
   equivalence_margin = NULL,
   sign_digits = NULL,
   rules = NULL,
-  multiplicity = NULL
+  multiplicity = NULL,
+  require_absent_response = NULL
 )
 }
 \arguments{
@@ -67,6 +68,18 @@ G tested features), as in stageR (Van den Berge et al. 2017), which
 controls the false discovery rate at the feature level. \code{"joint_bh"}: each
 call is one intersection-union test (largest component p-value) adjusted
 with Benjamini-Hochberg across features; more conservative.}
+
+\item{require_absent_response}{Joint rules only. The labels \code{unique},
+\code{primed} and \code{no_response} state that a response was not detected. With
+the joint rules the output also reports whether its absence is shown,
+with a TOST of the response contrast against zero within
+\code{equivalence_margin} (Benjamini-Hochberg across features): \code{q_absent}
+for the other group of a single-group call, \code{q_no_response} for both
+groups of a \code{no_response} call, and the flag
+\code{other_response_not_excluded} on primed and unique calls where it is not
+shown. If \code{TRUE} (default \code{FALSE}), primed and unique calls also require
+that the absence of the other group's response is shown, and calls that
+lack it are \code{unresolved}. Needs \code{lfcSE} in the response contrasts.}
 }
 \value{
 A list of class \code{altiro_options}.

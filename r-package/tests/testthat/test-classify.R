@@ -175,6 +175,34 @@ test_that("single-feature evidence calls match the Python implementation", {
   expect_equal(c(g$label, g$flags), c("unresolved_3", "levels_neither_different_nor_equivalent"))
 })
 
+test_that("absence of the other response is reported and can be required", {
+  s <- 1e-12
+  g <- evidence_label(gene6(c(s, 3), c(0.6, 0), c(0.5, 0.1), c(0.5, 0.1), c(s, 3), c(s, -3)))
+  expect_equal(c(g$label, g$flags), c("unique_1", ""))
+  expect_lt(g$q_absent, 0.05)
+  gene <- gene6(c(s, 3), c(0.3, 0.9), c(0.5, 0.1), c(0.5, 0.1), c(s, 3), c(s, -3))
+  g <- evidence_label(gene)
+  expect_equal(c(g$label, g$flags), c("unique_1", "other_response_not_excluded"))
+  expect_gt(g$q_absent, 0.05)
+  g <- evidence_label(gene, require_absent_response = TRUE)
+  expect_equal(c(g$label, g$flags), c("unresolved_3", "other_response_not_excluded"))
+  g <- evidence_label(gene6(c(s, 2), c(0.6, 0), c(s, 2), c(s, 2), c(0.9, 0), c(s, -2)), require_absent_response = TRUE)
+  expect_equal(g$label, "primed_3")
+  g <- evidence_label(gene6(c(0.6, 0), c(0.6, 0), c(0.6, 0), c(0.6, 0), c(0.6, 0), c(0.6, 0)))
+  expect_equal(g$label, "no_response_3")
+  expect_lt(g$q_no_response, 0.05)
+  expect_true(is.na(g$q_absent))
+  expect_error(classification_options("lenient", require_absent_response = TRUE), "joint")
+  tabs6 <- fixture_tables(TRUE)
+  nose <- tabs6
+  for (k in c("a_response", "b_response")) nose[[k]] <- nose[[k]][, setdiff(colnames(nose[[k]]), "lfcSE")]
+  expect_error(classify_responses(nose, require_absent_response = TRUE), "lfcSE")
+  expect_true(all(is.na(classify_responses(nose)$q_absent)))
+  e <- expected_labels()
+  expect_identical(classify_responses(tabs6, require_absent_response = TRUE)[rownames(e), "label"],
+                   e$evidence_absent_required)
+})
+
 test_that("the stratified asymmetry test agrees with mantelhaen.test", {
   r <- classify_responses(fixture_tables(TRUE))
   a <- primed_asymmetry(r)

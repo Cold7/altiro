@@ -30,6 +30,9 @@ def _add_classification_args(p: argparse.ArgumentParser) -> None:
     g.add_argument("--na-action", choices=["not_de", "unclassified"], default=None)
     g.add_argument("--require-basal-difference", action="store_true", default=None)
     g.add_argument("--equivalence-margin", type=float, default=None)
+    g.add_argument("--require-absent-response", action="store_true", default=None,
+                   help="evidence preset: primed and unique calls also need the absence of the other "
+                        "group's response to be shown (TOST within the equivalence margin)")
     g.add_argument("--group-names", nargs=2, metavar=("A", "B"), default=None)
     g.add_argument("--label-style", choices=["primed", "stress_ready"], default="primed",
                    help="name of the primed model in the output (stress_ready = legacy name)")
@@ -42,6 +45,7 @@ def _overrides(a) -> dict:
         "na_action": a.na_action,
         "require_basal_difference": a.require_basal_difference,
         "equivalence_margin": a.equivalence_margin,
+        "require_absent_response": a.require_absent_response,
     }
 
 

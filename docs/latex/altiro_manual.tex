@@ -161,7 +161,7 @@
     {Analysis of Latent Transcriptional Induction and Response Outcomes\\[2pt]\normalsize expression response models of genes and orthologs in two-by-two designs};
   \node[anchor=north west, text=white!80, font=\sffamily\normalsize]
     at ([xshift=2.45cm, yshift=-7.05cm]current page.north west)
-    {User manual \quad\textbullet\quad Version 0.7.0 \quad\textbullet\quad Python and R};
+    {User manual \quad\textbullet\quad Version 0.7.1 \quad\textbullet\quad Python and R};
   % pattern glyphs
   \node[anchor=north west] at ([xshift=2.3cm, yshift=-8.6cm]current page.north west) {%
     \begin{tabular}{@{}c@{\hspace{5mm}}c@{\hspace{5mm}}c@{\hspace{5mm}}c@{\hspace{5mm}}c@{}}
@@ -418,6 +418,18 @@ compared with \(\alpha R/G\). This controls the false discovery rate at the leve
 alternative \code{multiplicity="joint\_bh"} makes each call one intersection--union test (largest
 component p-value) adjusted with Benjamini--Hochberg across features, which is more conservative.
 Raw p-values are used throughout, so independent filtering does not leave features unclassified.
+
+\textbf{Absence of a response (since 0.7.1).} \code{no\_response}, and the other group of a primed
+or unique call, mean that no response was \emph{detected}, which is not evidence that it is absent.
+The \code{evidence} preset therefore also tests each such response against zero with a TOST within
+\code{equivalence\_margin} (Benjamini--Hochberg across features) and reports it as \code{q\_absent}
+(other group of primed, unique and unresolved calls) and \code{q\_no\_response} (both groups of
+\code{no\_response} calls). Primed and unique calls in which the absence is not shown carry the flag
+\code{other\_response\_not\_excluded}. With \code{require\_absent\_response=True} (command line
+\code{--require-absent-response}) they are labelled \code{unresolved} instead. In the simulations of
+the manuscript, with three replicates, this raised the precision of unique calls from 0.77 to 0.93 and
+lowered the wrong labels from 10.3\% to 3.2\%, at a cost in sensitivity for unique genes (0.43 to 0.38).
+Use it when wrong labels matter more than missed responses.
 
 \subsection{The published rules (\code{lenient} and \code{strict} presets)}
 
@@ -782,6 +794,7 @@ min\_abs\_lfc & 0 & 0 & 0 & minimum \(|\log_2\mathrm{FC}|\) for a response\\
 na\_action & \code{unclassified} & \code{not\_de} & \code{unclassified} & how missing statistics are treated\\
 require\_basal\_difference & yes & no & yes & primed calls need a significant basal difference\\
 equivalence\_margin & 1 & none & none & ``same level'' must pass a TOST equivalence test\\
+require\_absent\_response & no & -- & -- & primed and unique calls need the absence of the other response shown\\
 sign\_digits & 2 & 2 & 2 & rounding of log2FC before taking its sign\\
 \bottomrule
 \end{tabularx}
@@ -901,11 +914,13 @@ primed\_group & group whose control level equals the other's stressed level (pri
 responding\_group & A, B, \code{both} or \code{none} (with your group names)\\
 description & a readable sentence, e.g. ``PL12 is induced under stress up to the control level of IL22''\\
 flags & why a call deserves attention, e.g.\ \code{interaction\_not\_significant},
-        \code{basal\_difference\_not\_supported}, \code{levels\_neither\_different\_nor\_equivalent} (evidence);
+        \code{basal\_difference\_not\_supported}, \code{levels\_neither\_different\_nor\_equivalent},
+        \code{other\_response\_not\_excluded} (evidence);
         \code{na\_treated\_as\_not\_de}, \code{basal\_difference\_not\_significant} (published rules)\\
 baseMean & mean of normalized counts\\
 <key>\_log2FoldChange, <key>\_pvalue, <key>\_padj & statistics of each contrast\\
 screen\_padj, q\_primed, q\_unique & \code{evidence}: screening-stage and stage-wise adjusted p-values\\
+q\_absent, q\_no\_response & \code{evidence}: adjusted p-values that the other response, or both responses, lie within the equivalence margin\\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -1329,6 +1344,8 @@ difference changes in size and direction with the rules, so it is descriptive.}
   \item \textbf{Unique vs shared.} ``Significant in A and not in B'' does not prove that the responses
         differ. The \code{evidence} preset therefore requires a significant interaction; a unique call
         can still be a response of both groups of different size, with the smaller one undetected.
+        \code{q\_absent} says whether the absence of the other response is shown, and
+        \code{require\_absent\_response=True} makes it a condition of the call.
   \item \textbf{Unresolved genes.} Many single-group responses stay unresolved with three replicates.
         This is the honest outcome, and their number tells how much the data can decide.
   \item \textbf{Directional claims.} Use \code{primed\_asymmetry()} before concluding that one group is
