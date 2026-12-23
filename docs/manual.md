@@ -1115,10 +1115,11 @@ To refit from counts with the published settings use
   q-values and the asymmetry tests are also identical.
 * **Differential expression engine**: DESeq2 (R) and PyDESeq2 (Python) are
   separate implementations. Fold changes agree almost perfectly
-  (correlation > 0.9999 on the examples), but adjusted p-values near the
+  (correlation of at least 0.998 on the examples), but adjusted p-values near the
   threshold can differ, so a few borderline genes change label. With the
-  `evidence` preset, 99.6 % of labels agreed on the rice example and 98.1 %
-  on the ovarian one (99.5 % and 96.3 % with `lenient`; 3 replicates). For exact cross-language agreement, compute the contrasts
+  `evidence` preset, 99.9 % of labels agreed on the rice example and 99.3 %
+  on the ovarian one (99.9 % and 99.1 % with `lenient`; 3 replicates;
+  PyDESeq2 0.7.0). For exact cross-language agreement, compute the contrasts
   once (e.g. in R), write them with `write_contrasts()`, and classify them in
   either language.
 

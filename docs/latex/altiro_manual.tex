@@ -1409,9 +1409,9 @@ checked only with simulations.
         label for every feature. This was verified on 240\,000 random classifications with four option
         sets, on a shared fixture used by both test suites, and on both worked examples.
   \item \textbf{Differential-expression engine: very close.} DESeq2 and PyDESeq2 are separate
-        implementations. Fold changes agree almost perfectly (correlation \(>0.9999\)), but adjusted
-        p-values near the threshold can differ: with the \code{evidence} preset 99.6\% of labels agreed on
-        the rice example and 98.1\% on the ovarian one (99.5\% and 96.3\% with \code{lenient}).
+        implementations. Fold changes agree almost perfectly (correlation of at least 0.998 on the examples), but adjusted
+        p-values near the threshold can differ: with the \code{evidence} preset 99.9\% of labels agreed on
+        the rice example and 99.3\% on the ovarian one (99.9\% and 99.1\% with \code{lenient}; PyDESeq2 0.7.0).
 \end{itemize}
 
 \begin{tip}[Exact agreement across languages]

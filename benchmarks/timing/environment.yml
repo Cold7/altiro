@@ -1,5 +1,5 @@
 # Conda environment for the timing benchmark: R and Python with the versions used in the manuscript
-# (R 4.5.3, DESeq2 1.50.2, PyDESeq2 0.5.4). Every package comes prebuilt, so nothing is compiled
+# (R 4.5, DESeq2 1.50.2, PyDESeq2 0.7.0). Every package comes prebuilt, so nothing is compiled
 # and the BH/BiocParallel build problem of source installs does not arise.
 #
 #   mamba env create -f environment.yml      (or: conda env create -f environment.yml)
@@ -18,7 +18,7 @@ dependencies:
   - scipy
   - matplotlib
   - openpyxl
-  - pydeseq2=0.5.4
+  - pydeseq2=0.7.0
   - pytest
   - r-base=4.5.3
   - bioconductor-deseq2=1.50.2

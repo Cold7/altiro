@@ -18,7 +18,7 @@ and 2.5, pandas 2.2 and 3.0, and Python 3.11 and 3.13.
 ## Environment
 
 `environment.yml` creates a conda environment with R and Python and the versions used in the manuscript
-(R 4.5.3, DESeq2 1.50.2, PyDESeq2 0.5.4). Every package comes prebuilt, so nothing is compiled. altiro is then
+(R 4.5, DESeq2 1.50.2, PyDESeq2 0.7.0). Every package comes prebuilt, so nothing is compiled. altiro is then
 installed into it from the cloned repository:
 
 ```bash
