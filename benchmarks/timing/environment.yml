@@ -1,0 +1,27 @@
+# Conda environment for the timing benchmark: R and Python with the versions used in the manuscript
+# (R 4.5.3, DESeq2 1.50.2, PyDESeq2 0.5.4). Every package comes prebuilt, so nothing is compiled
+# and the BH/BiocParallel build problem of source installs does not arise.
+#
+#   mamba env create -f environment.yml      (or: conda env create -f environment.yml)
+#   conda activate altiro-bench
+#
+# altiro itself is then installed from the cloned repository (see README.md).
+name: altiro-bench
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - pip
+  - numpy
+  - pandas
+  - scipy
+  - matplotlib
+  - openpyxl
+  - pydeseq2=0.5.4
+  - pytest
+  - r-base=4.5.3
+  - bioconductor-deseq2=1.50.2
+  - r-testthat
+  - r-knitr
+  - r-rmarkdown

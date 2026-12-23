@@ -15,15 +15,33 @@ of the bundled rice data (`rice_mean_dispersion.tsv.gz`, made by `../simulation/
 the seed is fixed, and the gzip files carry no time stamp. They were checked to be identical with numpy 1.26
 and 2.5, pandas 2.2 and 3.0, and Python 3.11 and 3.13.
 
+## Environment
+
+`environment.yml` creates a conda environment with R and Python and the versions used in the manuscript
+(R 4.5.3, DESeq2 1.50.2, PyDESeq2 0.5.4). Every package comes prebuilt, so nothing is compiled. altiro is then
+installed into it from the cloned repository:
+
+```bash
+git clone https://github.com/Cold7/altiro.git
+cd altiro
+mamba env create -f benchmarks/timing/environment.yml      # or: conda env create -f ...
+conda activate altiro-bench
+pip install --no-deps ./python
+R CMD INSTALL r-package
+python -m pytest python/tests -q                          # package tests, Python
+Rscript -e 'testthat::test_local("r-package")'            # package tests, R
+```
+
 ## Run
 
-Install altiro in Python and in R first (see the main README), then:
+With altiro installed in Python and in R (the environment above, or see the main README):
 
 ```bash
 cd benchmarks/timing
 python make_timing_datasets.py --out timing_data            # step 1, a few seconds
 python time_altiro.py --data timing_data --quick            # check the installation, about 1 minute
 python time_altiro.py --data timing_data --out timing_results --repeats 3   # step 2
+conda env export > timing_results/environment_used.yml     # exact versions of the run
 ```
 
 With `--repeats 3` the full run takes about three times as long as one pass; one pass took 18 minutes on one
